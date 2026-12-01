@@ -7,9 +7,8 @@
 
   <p>
     <a href="https://github.com/hu3rror/opensteamtool-gui-mygo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hu3rror/opensteamtool-gui-mygo/ci.yml?style=flat-square&label=CI" alt="CI"></a>
-    <img src="https://img.shields.io/badge/platform-Windows-0078d4?style=flat-square&logo=windows&logoColor=white" alt="Windows">
-    <a href="https://github.com/yldm-tech/mygo-breeze-ui"><img src="https://img.shields.io/badge/UI-Breeze-0067C0?style=flat-square" alt="Breeze UI"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT"></a>
+    <img src="https://img.shields.io/badge/platform-Windows?style=flat-square" alt="Windows">
+    <img src="https://img.shields.io/badge/license-MIT?style=flat-square" alt="MIT">
   </p>
 
   <p><a href="README.md">English</a> · <a href="README_zh-CN.md">简体中文</a></p>
