@@ -1088,7 +1088,7 @@ func TestTheCompatibilitySectionShowsTheHealthAndTheComponents(t *testing.T) {
 	if err := tt.Click("Steam 设置"); err != nil {
 		t.Fatalf("open the Steam tab: %v", err)
 	}
-	for _, want := range []string{"Steam 核心兼容性", "上游已适配 (未缓存)", "详细信息"} {
+	for _, want := range []string{"Steam 核心兼容性", "上游已适配（未缓存）", "详细信息"} {
 		if !tt.HasText(want) {
 			t.Fatalf("texts %q without %q", tt.Texts(), want)
 		}
@@ -1137,7 +1137,7 @@ func TestTheCompatibilitySectionShowsThePrewarmState(t *testing.T) {
 		facts app.Facts
 		text  string
 	}{
-		{name: "running", facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthAdaptedNotCached, Prewarming: true}, text: "正在缓存..."},
+		{name: "running", facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthAdaptedNotCached, Prewarming: true}, text: "正在缓存…"},
 		{name: "ready", facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthCompatibleCached, PrecacheReady: true}, text: "缓存已就绪"},
 		{name: "failed", facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthAdaptedNotCached, PrecacheFailure: app.NetworkFailed}, text: "缓存预热失败：网络请求失败"},
 	}

@@ -328,7 +328,7 @@ func TestTheWizardDownloadStepTakesItsShapeFromTheLocalFiles(t *testing.T) {
 		{
 			name:    "downloading",
 			shape:   app.WizardDownloading,
-			texts:   []string{"正在下载并解压补丁..."},
+			texts:   []string{"正在下载并解压补丁…"},
 			buttons: []string{"跳过"},
 			absent:  []string{"完成", "重试", "下载并解压"},
 		},
