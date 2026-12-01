@@ -139,7 +139,7 @@ const (
 	compatTipOffline         key = "网络不可用，结果未知。已缓存项可离线使用。"
 	riskNotAdapted           key = "当前 Steam 尚未适配"
 	riskMissingCore          key = "未找到 Steam 核心文件"
-	riskSettings             key = "设置 →"
+	riskSettings             key = "打开设置"
 	componentRow             key = "%s（%s）"
 	addressError             key = "地址无效：需要 github.com 仓库地址"
 	wizardTitle              key = "首次运行向导"
@@ -292,7 +292,7 @@ var copyTable = map[key]string{
 	compatTipOffline:         "The network is unavailable. The result is unknown. Cached items still work offline.",
 	riskNotAdapted:           "The current Steam build is not supported yet",
 	riskMissingCore:          "Steam core files not found",
-	riskSettings:             "Settings →",
+	riskSettings:             "Open settings",
 	componentRow:             "%s (%s)",
 	addressError:             "Invalid address: a github.com repository address is required",
 	wizardTitle:              "First-run wizard",
@@ -378,7 +378,11 @@ func sourceTooltip(l app.Lang, s source.Source) string {
 	if s.Key == source.KeyOfficial {
 		parts = append(parts, text(l, longUnmaintained))
 	}
-	return strings.Join(parts, " · ")
+	sep := ", "
+	if l == app.Chinese {
+		sep = "，"
+	}
+	return strings.Join(parts, sep)
 }
 
 func sourceRole(s source.Source) key {
@@ -509,8 +513,6 @@ func RiskLabel(l app.Lang, health app.Health) (string, bool) {
 	}
 	return text(l, risk), true
 }
-
-func SettingsAffordance(l app.Lang) string { return text(l, riskSettings) }
 
 func CacheFailure(l app.Lang, result app.Result) string {
 	return strings.Replace(text(l, cacheFailed), "%s", text(l, resultCopies[result]), 1)

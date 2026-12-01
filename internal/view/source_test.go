@@ -88,9 +88,9 @@ func TestASourceRowStatesItsRoleAndLayoutOnHover(t *testing.T) {
 		label string
 		tip   string
 	}{
-		{"OpenSteam001/OpenSteamTool", "官方源 · OpenSteamTool 布局 · 长期未更新"},
-		{"huanyuejue/OpenSteamTool", "社区维护 · OpenSteamTool 布局"},
-		{"Contrary-v2/SteamDaddy-Dll", "社区维护 · SteamDaddy 布局"},
+		{"OpenSteam001/OpenSteamTool", "官方源，OpenSteamTool 布局，长期未更新"},
+		{"huanyuejue/OpenSteamTool", "社区维护，OpenSteamTool 布局"},
+		{"Contrary-v2/SteamDaddy-Dll", "社区维护，SteamDaddy 布局"},
 	} {
 		rest(want.label)
 		if !tt.HasText(want.tip) {

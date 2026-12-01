@@ -992,7 +992,7 @@ func TestTheRiskLineShowsOnlyForAnUnadaptedOrMissingCore(t *testing.T) {
 		} else if !got {
 			t.Errorf("health %v shows no risk line in %q", health, tt.Texts())
 		}
-		if got := tt.HasText("当前 Steam 尚未适配   设置 →") || tt.HasText("未找到 Steam 核心文件   设置 →"); got != want {
+		if got := tt.HasText("打开设置"); got != want {
 			t.Errorf("health %v shows the settings affordance %v, want %v", health, got, want)
 		}
 	}
@@ -1001,7 +1001,7 @@ func TestTheRiskLineShowsOnlyForAnUnadaptedOrMissingCore(t *testing.T) {
 func TestTheRiskLineOpensTheSteamTab(t *testing.T) {
 	s := &screen{facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthNotAdapted}}
 	tt := ui.NewTester(s.view, 480, 360)
-	if err := tt.Click("当前 Steam 尚未适配   设置 →"); err != nil {
+	if err := tt.Click("打开设置"); err != nil {
 		t.Fatalf("click the risk line: %v", err)
 	}
 	if !s.state.SettingsOpen {

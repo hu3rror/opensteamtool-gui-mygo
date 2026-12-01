@@ -139,9 +139,9 @@ func themeCards(c *ui.Context, v app.View, st *State, a Actions) {
 	height := window.Space(28)
 	preview := func(look *ui.Theme) {
 		ui.Themed(c, look).Fill().Children(func() {
-			ui.Column(c).Grow(1).Fill().Background(look.Background).Radius(look.Radius).Padding(look.Space(2)).Gap(look.Space(1)).Children(func() {
+			ui.Column(c).Grow(1).Fill().Background(look.Background).Radius(window.Radius - 2).Padding(look.Space(2)).Gap(look.Space(1)).Children(func() {
 				ui.Box(c).Height(look.Space(1)).Background(look.Background.Mix(look.Text, barTint))
-				ui.Box(c).Grow(1).Fill().Background(look.Background.Mix(look.Text, fillTint)).Radius(look.Radius)
+				ui.Box(c).Grow(1).Fill().Background(look.Background.Mix(look.Text, fillTint))
 			})
 		})
 	}
@@ -150,12 +150,12 @@ func themeCards(c *ui.Context, v app.View, st *State, a Actions) {
 		if box.Changed() {
 			a.WizardTheme(theme)
 		}
-		border, width := window.Border, float32(1)
+		border, width, inset := window.Border, float32(1), float32(1)
 		if st.WizardTheme == int(theme) {
-			border, width = window.Accent, 2
+			border, width, inset = window.Accent, 2, 0
 		}
 		box.Grow(1).Height(height).Border(width, border).Radius(window.Radius).Children(func() {
-			ui.Column(c).Fill().Children(func() {
+			ui.Column(c).Fill().Margin(inset).Children(func() {
 				ui.Column(c).Grow(1).Fill().Children(func() {
 					if len(looks) == 1 {
 						preview(looks[0])
@@ -314,7 +314,7 @@ func mainScreen(c *ui.Context, v app.View, st *State, a Actions) {
 		// A status is named by its text, so breeze's label would only repeat the mark in its labels.
 		breeze.InfoBar(c, "error", mark, "", nil).Label("")
 	}
-	ui.Row(c).Fill().Gap(t.Space(4)).Children(func() {
+	ui.Row(c).Gap(t.Space(4)).Children(func() {
 		if !applyFailed {
 			breeze.Text(c, mark, breeze.TextTitle).Role(ui.RoleStatus)
 		}
@@ -324,22 +324,34 @@ func mainScreen(c *ui.Context, v app.View, st *State, a Actions) {
 		}
 	})
 	if copy, ok := explanationCopies[v.Explanation]; ok {
-		breeze.Text(c, text(v.Lang, copy.title), breeze.TextHeading)
-		breeze.Text(c, text(v.Lang, copy.body)).TextColor(t.TextMuted)
+		ui.Column(c).Gap(t.Space(1)).Margin(t.Space(2), 0, 0, 0).Children(func() {
+			breeze.Text(c, text(v.Lang, copy.title), breeze.TextHeading)
+			breeze.Text(c, text(v.Lang, copy.body)).TextColor(t.TextMuted)
+		})
 	}
-	actionRow(c, v, a)
-	secondaryRow(c, v, a)
-	updateSlot(c, v, a)
-	riskLine(c, v, st)
-	ui.Row(c).Gap(t.Space(4)).Wrap().Children(func() {
-		breeze.Text(c, text(v.Lang, steamWord(v.Status.SteamRunning))).Role(ui.RoleStatus)
-		if stage, ok := app.Stage(v.Status.Busy); ok {
-			breeze.Text(c, text(v.Lang, mainStateKeys[stage])).Role(ui.RoleStatus)
-		}
-		if copy, ok := resultCopies[v.Status.Result]; ok {
-			breeze.Text(c, text(v.Lang, copy)).Role(ui.RoleStatus)
+	ui.Column(c).Gap(t.Space(2)).Margin(t.Space(2), 0, 0, 0).Children(func() {
+		actionRow(c, v, a)
+		secondaryRow(c, v, a)
+		updateSlot(c, v, a)
+		riskLine(c, v, st)
+	})
+	ui.Spacer(c)
+	ui.Row(c).Gap(t.Space(3)).Wrap().Children(func() {
+		for _, word := range statusWords(v) {
+			breeze.Text(c, word, breeze.TextCaption).Role(ui.RoleStatus).TextColor(t.TextMuted)
 		}
 	})
+}
+
+func statusWords(v app.View) []string {
+	words := []string{text(v.Lang, steamWord(v.Status.SteamRunning))}
+	if stage, ok := app.Stage(v.Status.Busy); ok {
+		words = append(words, text(v.Lang, mainStateKeys[stage]))
+	}
+	if copy, ok := resultCopies[v.Status.Result]; ok {
+		words = append(words, text(v.Lang, copy))
+	}
+	return words
 }
 
 func riskLine(c *ui.Context, v app.View, st *State) {
@@ -347,12 +359,12 @@ func riskLine(c *ui.Context, v app.View, st *State) {
 	if !v.Risk || !ok {
 		return
 	}
-	t := c.Theme()
-	line := breeze.Button(c, label+"   "+SettingsAffordance(v.Lang)).TextColor(t.Warning)
-	if line.Clicked() {
-		st.Tab = int(app.TabSteam)
-		st.SettingsOpen = true
-	}
+	breeze.InfoBarActions(c, "warning", label, "", nil, func() {
+		if breeze.Button(c, text(v.Lang, riskSettings)).Clicked() {
+			st.Tab = int(app.TabSteam)
+			st.SettingsOpen = true
+		}
+	})
 }
 
 func compatibilitySection(c *ui.Context, v app.View, st *State, a Actions) {
@@ -373,14 +385,13 @@ func compatHead(c *ui.Context, v app.View, a Actions) {
 			ui.Spacer(c)
 			breeze.Badge(c, HealthLabel(v.Lang, v.Health))
 		})
-		ui.Row(c).Gap(t.Space(2)).Children(func() {
-			if prewarmOffered(v) {
+		if prewarmOffered(v) {
+			ui.Row(c).Children(func() {
 				if breeze.Button(c, text(v.Lang, prewarmOffline)).Clicked() {
 					a.Prewarm()
 				}
-			}
-			ui.Spacer(c)
-		})
+			})
+		}
 		switch {
 		case v.Prewarming:
 			breeze.Text(c, text(v.Lang, cachingSignatures)).Role(ui.RoleStatus)
