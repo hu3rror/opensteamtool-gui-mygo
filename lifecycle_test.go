@@ -108,6 +108,27 @@ func TestQuittingClosesTheWindowInsteadOfHidingIt(t *testing.T) {
 	}
 }
 
+func TestAQuitFromTheAppEndsTheWizardInsteadOfHidingIt(t *testing.T) {
+	s := newTestSession(t, &rt.Fake{}, t.TempDir())
+	s.tray = true
+	visible := true
+	var hides int
+	s.visible = func() bool { return visible }
+	s.hide = func() {
+		hides++
+		visible = false
+	}
+	s.openWizard()
+
+	s.beginQuit()
+	if !s.closeWindow() {
+		t.Fatal("the close was prevented during a quit, which cancels the update's relaunch")
+	}
+	if hides != 0 {
+		t.Fatalf("hides = %d, want 0", hides)
+	}
+}
+
 func TestWakingShowsAndPaintsOnlyAHiddenWindow(t *testing.T) {
 	s := newTestSession(t, &rt.Fake{}, t.TempDir())
 	visible := false

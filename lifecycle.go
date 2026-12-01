@@ -16,6 +16,9 @@ const (
 )
 
 func (s *session) closeWindow() bool {
+	if s.quitting {
+		return true
+	}
 	if s.wizardOpen() {
 		s.finishWizard()
 		if !s.tray {
@@ -24,11 +27,15 @@ func (s *session) closeWindow() bool {
 		s.hideToTray()
 		return false
 	}
-	if s.quitting || !s.tray {
+	if !s.tray {
 		return true
 	}
 	s.hideToTray()
 	return false
+}
+
+func (s *session) beginQuit() {
+	s.quitting = true
 }
 
 func (s *session) toggle() {

@@ -97,6 +97,8 @@ func main() {
 			win.Focus()
 		}
 		s.quit = mygo.App.Quit
+		// The update's relaunch quits the app first, and a window that cancels that quit cancels the relaunch with it.
+		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { s.beginQuit() })
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if !s.closeWindow() {
 				e.PreventDefault()
