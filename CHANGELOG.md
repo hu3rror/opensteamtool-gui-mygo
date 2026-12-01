@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1] - 2026-12-01
+
+### Changed
+
+- The app icon is one solid colour instead of a gradient.
+- The Chinese interface says 完全兼容 where the English says "Fully compatible", so both make the same claim.
+- Chinese labels use full-width punctuation: `（）` around a note and `…` for work in progress.
+
 ## [0.5.0] - 2026-11-23
 
 ### Added
