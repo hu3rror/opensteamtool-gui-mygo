@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2] - 2026-12-01
+
+### Fixed
+
+- **Relaunch Now** in the update window restarts the app instead of leaving it in the tray. Closing the window to the tray no longer cancels the quit that a relaunch starts.
+- Quitting from the tray now quits while the setup wizard is open, instead of hiding the window.
+
 ## [0.5.1] - 2026-12-01
 
 ### Changed
