@@ -143,13 +143,7 @@ func TestOpeningTheCompatibilityDetailsLooksNothingUp(t *testing.T) {
 	})
 	fetched := len(host.Fetched)
 	s.uiState.CompatDetails = true
-	tt := ui.NewTester(s.view, 480, 720)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("click the gear: %v", err)
-	}
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
+	tt := ui.NewTester(s.settingsView, 1120, 800)
 	tt.Advance(500 * time.Millisecond)
 	if !tt.HasText("steamclient64.dll（Pattern）") {
 		t.Fatalf("texts %q without the open details", tt.Texts())

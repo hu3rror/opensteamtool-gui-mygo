@@ -37,20 +37,6 @@ func (l Language) Resolve(locale string) Lang {
 	return LangFor(locale)
 }
 
-type Tab int
-
-const (
-	TabGeneral Tab = iota
-	TabPatchSource
-	TabSteam
-	TabLua
-	TabAbout
-)
-
-func Tabs() []Tab {
-	return []Tab{TabGeneral, TabPatchSource, TabSteam, TabLua, TabAbout}
-}
-
 type MainState int
 
 const (

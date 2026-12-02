@@ -31,23 +31,11 @@ func sourceDialog(t *testing.T, saved source.Source) (*screen, *ui.Tester) {
 		},
 		SetEntry: func(source.Entry) {},
 	}
-	tt := ui.NewTester(s.view, 520, 640)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("click the gear: %v", err)
-	}
-	return s, tt
-}
-
-func openPatchSource(t *testing.T, tt *ui.Tester) {
-	t.Helper()
-	if err := tt.Click("补丁源"); err != nil {
-		t.Fatalf("open the patch source tab: %v", err)
-	}
+	return s, ui.NewTester(s.settings, settingsTestWidth, settingsTestHeight)
 }
 
 func TestThePatchSourceTabListsTheBuiltinsByRepository(t *testing.T) {
 	_, tt := sourceDialog(t, source.Community())
-	openPatchSource(t, tt)
 	for _, want := range []string{
 		"OpenSteam001/OpenSteamTool",
 		"huanyuejue/OpenSteamTool",
@@ -55,12 +43,12 @@ func TestThePatchSourceTabListsTheBuiltinsByRepository(t *testing.T) {
 		"自定义仓库",
 	} {
 		if !tt.HasText(want) {
-			t.Errorf("the patch source tab shows %q without %q", tt.Texts(), want)
+			t.Errorf("the patch source group shows %q without %q", tt.Texts(), want)
 		}
 	}
 	for _, gone := range []string{"文件布局", "OpenSteamTool 布局", "SteamDaddy 布局"} {
 		if tt.HasText(gone) {
-			t.Errorf("the patch source tab still shows %q: %q", gone, tt.Texts())
+			t.Errorf("the patch source group still shows %q: %q", gone, tt.Texts())
 		}
 	}
 	if tt.HasText("应用并下载") {
@@ -70,7 +58,6 @@ func TestThePatchSourceTabListsTheBuiltinsByRepository(t *testing.T) {
 
 func TestASourceRowStatesItsRoleAndLayoutOnHover(t *testing.T) {
 	_, tt := sourceDialog(t, source.Community())
-	openPatchSource(t, tt)
 	rest := func(label string) {
 		t.Helper()
 		tt.Move(1, 1)
@@ -102,7 +89,6 @@ func TestASourceRowStatesItsRoleAndLayoutOnHover(t *testing.T) {
 func TestTheOfficialSourceWarnsThatItIsStale(t *testing.T) {
 	const warning = "官方源长期未更新，建议使用社区维护源"
 	_, tt := sourceDialog(t, source.Community())
-	openPatchSource(t, tt)
 	if tt.HasText(warning) {
 		t.Fatalf("a community draft warns about the official source: %q", tt.Texts())
 	}
@@ -124,7 +110,6 @@ func TestTheOfficialSourceWarnsThatItIsStale(t *testing.T) {
 
 func TestPickingAnotherSourceOffersTheApplyAndAppliesIt(t *testing.T) {
 	s, tt := sourceDialog(t, source.Community())
-	openPatchSource(t, tt)
 	if err := tt.Click("Contrary-v2/SteamDaddy-Dll"); err != nil {
 		t.Fatalf("pick the SteamDaddy source: %v", err)
 	}
@@ -146,7 +131,6 @@ func TestPickingAnotherSourceOffersTheApplyAndAppliesIt(t *testing.T) {
 
 func TestARejectedCustomAddressShowsTheInlineError(t *testing.T) {
 	s, tt := sourceDialog(t, source.Community())
-	openPatchSource(t, tt)
 	if err := tt.Click("自定义仓库"); err != nil {
 		t.Fatalf("pick the custom repository: %v", err)
 	}
@@ -170,7 +154,6 @@ func TestARejectedCustomAddressShowsTheInlineError(t *testing.T) {
 
 func TestACustomAddressMatchingABuiltinCollapsesToIt(t *testing.T) {
 	s, tt := sourceDialog(t, source.Community())
-	openPatchSource(t, tt)
 	if err := tt.Click("自定义仓库"); err != nil {
 		t.Fatalf("pick the custom repository: %v", err)
 	}
@@ -194,7 +177,6 @@ func TestACustomAddressMatchingABuiltinCollapsesToIt(t *testing.T) {
 
 func TestACustomAddressCanBeApplied(t *testing.T) {
 	s, tt := sourceDialog(t, source.Community())
-	openPatchSource(t, tt)
 	if err := tt.Click("自定义仓库"); err != nil {
 		t.Fatalf("pick the custom repository: %v", err)
 	}
@@ -208,6 +190,8 @@ func TestACustomAddressCanBeApplied(t *testing.T) {
 	if !tt.HasText("应用并下载") {
 		t.Fatalf("a valid custom address offers no apply: %q", tt.Texts())
 	}
+	tt.Scroll(240, 400, 0, 400)
+	tt.Frame()
 	if err := tt.Click("应用并下载"); err != nil {
 		t.Fatalf("apply the custom address: %v", err)
 	}
@@ -284,14 +268,12 @@ func TestTheOfficialSourceShowsTheEarlyEntryAsUnavailable(t *testing.T) {
 
 func TestTheSourceDraftSurvivesATabSwitch(t *testing.T) {
 	s, tt := sourceDialog(t, source.Community())
-	openPatchSource(t, tt)
 	if err := tt.Click("Contrary-v2/SteamDaddy-Dll"); err != nil {
 		t.Fatalf("pick the SteamDaddy source: %v", err)
 	}
 	if err := tt.Click("通用"); err != nil {
 		t.Fatalf("switch to the general tab: %v", err)
 	}
-	openPatchSource(t, tt)
 	tt.Frame()
 
 	if s.state.SourceChoice != source.KeySteamDaddy {

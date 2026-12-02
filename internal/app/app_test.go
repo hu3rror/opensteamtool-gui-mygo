@@ -132,13 +132,6 @@ func TestTheDerivedScreenCarriesTheResolvedLanguage(t *testing.T) {
 	}
 }
 
-func TestTheSettingsTabsAreInAFixedOrder(t *testing.T) {
-	want := []app.Tab{app.TabGeneral, app.TabPatchSource, app.TabSteam, app.TabLua, app.TabAbout}
-	if got := app.Tabs(); !slices.Equal(got, want) {
-		t.Errorf("tabs = %v, want %v", got, want)
-	}
-}
-
 func TestTheConflictReachesTheScreen(t *testing.T) {
 	view := app.Derive(app.Facts{Conflict: "version.dll"})
 	if view.Conflict != "version.dll" {

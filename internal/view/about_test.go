@@ -26,20 +26,13 @@ func aboutTab(t *testing.T, facts app.Facts) (*ui.Tester, *int) {
 		OpenDownload:   func() { *opened = *opened + 1 },
 		WizardRerun:    func() { *opened = *opened + 1 },
 	}
-	tt := ui.NewTester(s.view, 480, 700)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("click the gear: %v", err)
-	}
-	if err := tt.Click("关于"); err != nil {
-		t.Fatalf("click the About tab: %v", err)
-	}
-	return tt, opened
+	return ui.NewTester(s.settings, settingsTestWidth, settingsTestHeight), opened
 }
 
-func TestTheAboutTabShowsTheVersionAndTheProjectPage(t *testing.T) {
+func TestTheAboutGroupShowsTheVersionAndTheProjectPage(t *testing.T) {
 	tt, opened := aboutTab(t, app.Facts{AppVersion: "0.1.0"})
 
-	if got := tt.Texts(); !slices.Contains(got, "软件版本") || !slices.Contains(got, "0.1.0") {
+	if got := tt.Texts(); !slices.Contains(got, "应用更新") || !slices.Contains(got, "0.1.0") {
 		t.Fatalf("texts = %q, want the running version", got)
 	}
 	clickButton(t, tt, "项目主页")
@@ -48,7 +41,7 @@ func TestTheAboutTabShowsTheVersionAndTheProjectPage(t *testing.T) {
 	}
 }
 
-func TestTheAboutTabChecksTheToolOnlyWhenClicked(t *testing.T) {
+func TestTheAboutGroupChecksTheToolOnlyWhenClicked(t *testing.T) {
 	tt, opened := aboutTab(t, app.Facts{AppVersion: "0.1.0"})
 	if *opened != 0 {
 		t.Fatalf("the check ran %d times before a click", *opened)
@@ -60,7 +53,7 @@ func TestTheAboutTabChecksTheToolOnlyWhenClicked(t *testing.T) {
 	}
 }
 
-func TestTheAboutTabNamesTheNewerVersionWhenOneIsKnown(t *testing.T) {
+func TestTheAboutGroupNamesTheNewerVersionWhenOneIsKnown(t *testing.T) {
 	tests := []struct {
 		name  string
 		facts app.Facts
@@ -89,7 +82,7 @@ func TestTheAboutTabNamesTheNewerVersionWhenOneIsKnown(t *testing.T) {
 	}
 }
 
-func TestTheAboutTabAlwaysOffersTheCheckAndTheDownloadPage(t *testing.T) {
+func TestTheAboutGroupAlwaysOffersTheCheckAndTheDownloadPage(t *testing.T) {
 	for _, busy := range []app.Busy{app.Idle, app.BusyCheckUpdate, app.BusyApplyPatch} {
 		tt, opened := aboutTab(t, app.Facts{AppVersion: "0.5.0", Busy: busy})
 		check, found := tt.Access("检查应用更新")
@@ -106,7 +99,7 @@ func TestTheAboutTabAlwaysOffersTheCheckAndTheDownloadPage(t *testing.T) {
 	}
 }
 
-func TestTheAboutTabRerunsTheWizard(t *testing.T) {
+func TestTheAboutGroupRerunsTheWizard(t *testing.T) {
 	tt, opened := aboutTab(t, app.Facts{AppVersion: "0.1.0"})
 
 	rerun, found := tt.Access("重新运行向导")

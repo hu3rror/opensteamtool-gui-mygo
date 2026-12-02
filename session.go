@@ -41,12 +41,14 @@ type session struct {
 	windowWidth func() float32
 	retray      func()
 
-	visible func() bool
-	hide    func()
-	show    func()
-	notify  func(string)
-	quit    func()
-	now     func() time.Time
+	visible      func() bool
+	hide         func()
+	show         func()
+	notify       func(string)
+	quit         func()
+	showSettings func()
+	settingsOpen func() bool
+	now          func() time.Time
 
 	registry   func(string, string) string
 	systemDark func() (bool, bool)
@@ -71,21 +73,23 @@ type session struct {
 
 func newSession(host rt.Runtime, sleep func(time.Duration), locale string, cfg config.Config, readable bool, dir string) *session {
 	s := &session{
-		host:    host,
-		client:  steam.New(host, sleep),
-		sleep:   sleep,
-		cfg:     cfg,
-		dir:     dir,
-		frame:   func() {},
-		onUI:    func(fn func()) { fn() },
-		visible: func() bool { return true },
-		hide:    func() {},
-		show:    func() {},
-		notify:  func(string) {},
-		quit:    func() {},
-		retray:  func() {},
-		now:     time.Now,
-		compat:  compat.NewRound(),
+		host:         host,
+		client:       steam.New(host, sleep),
+		sleep:        sleep,
+		cfg:          cfg,
+		dir:          dir,
+		frame:        func() {},
+		onUI:         func(fn func()) { fn() },
+		visible:      func() bool { return true },
+		hide:         func() {},
+		show:         func() {},
+		notify:       func(string) {},
+		quit:         func() {},
+		showSettings: func() {},
+		settingsOpen: func() bool { return false },
+		retray:       func() {},
+		now:          time.Now,
+		compat:       compat.NewRound(),
 
 		registry:   steamRegistry,
 		systemDark: systemAppearance,
@@ -124,6 +128,7 @@ func newSession(host rt.Runtime, sleep func(time.Duration), locale string, cfg c
 		Cancel:                s.declinePending,
 		Prewarm:               func() { s.prewarm(true) },
 		CheckAppUpdate:        func() { s.updateCheck() },
+		OpenSettings:          func() { s.showSettings() },
 		SetAutomaticChecks:    s.setAutomaticChecks,
 		SetAutomaticDownloads: s.setAutomaticDownloads,
 		OpenProject:           func() { s.openURL(projectURL) },
@@ -147,11 +152,17 @@ func (s *session) view(c *ui.Context) {
 	facts := s.snapshot()
 	if facts.Wizard.Open {
 		s.syncWizard(facts)
-	} else if !s.uiState.SettingsOpen {
+	} else if s.settingsOpen == nil || !s.settingsOpen() {
 		s.syncSettings(facts)
 		s.syncSource()
 	}
 	view.Main(c, app.Derive(facts), &s.uiState, s.actions)
+}
+
+// settingsView is the content of the settings window. It shares the state with the main window but
+// never writes the facts into it: an edit in flight must survive a frame from the other window.
+func (s *session) settingsView(c *ui.Context) {
+	view.Settings(c, app.Derive(s.snapshot()), &s.uiState, s.actions)
 }
 
 func (s *session) syncSettings(facts app.Facts) {

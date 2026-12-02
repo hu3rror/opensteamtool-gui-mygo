@@ -605,20 +605,22 @@ func TestARejectedDraftLeavesTheSavedSourceAlone(t *testing.T) {
 	}
 }
 
-func TestClosingTheDialogDropsTheSourceDraft(t *testing.T) {
+func TestClosingTheSettingsWindowDropsTheSourceDraft(t *testing.T) {
 	host, root := steamHost(t, false)
 	s := newTestSession(t, host, root)
 
-	s.uiState.SettingsOpen = true
+	sessionSettings := false
+	s.settingsOpen = func() bool { return sessionSettings }
+	sessionSettings = true
 	s.uiState.SourceChoice = source.KeySteamDaddy
 	s.uiState.SourceCustom = "https://github.com/someone/patch"
 	ui.NewTester(s.view, 480, 360)
 
 	if s.uiState.SourceChoice != source.KeySteamDaddy || s.uiState.SourceCustom == "" {
-		t.Fatalf("an open dialog lost the draft: %q %q", s.uiState.SourceChoice, s.uiState.SourceCustom)
+		t.Fatalf("an open settings window lost the draft: %q %q", s.uiState.SourceChoice, s.uiState.SourceCustom)
 	}
 
-	s.uiState.SettingsOpen = false
+	sessionSettings = false
 	ui.NewTester(s.view, 480, 360)
 
 	if s.uiState.SourceChoice != source.KeyCommunity || s.uiState.SourceCustom != "" {

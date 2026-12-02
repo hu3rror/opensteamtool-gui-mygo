@@ -24,6 +24,10 @@ func (s *screen) view(c *ui.Context) {
 	view.Main(c, app.Derive(s.facts), &s.state, s.actions)
 }
 
+func (s *screen) settings(c *ui.Context) {
+	view.Settings(c, app.Derive(s.facts), &s.state, s.actions)
+}
+
 func shown(t *testing.T, facts app.Facts) *ui.Tester {
 	t.Helper()
 	if facts.Locale == "" {
@@ -311,6 +315,27 @@ func clickButton(t *testing.T, tt *ui.Tester, label string) {
 	tt.ClickAt(target.Bounds.X+target.Bounds.W/2, target.Bounds.Y+target.Bounds.H/2)
 }
 
+const (
+	settingsTestWidth  = 1120
+	settingsTestHeight = 800
+)
+
+func settingsWindow(t *testing.T, facts app.Facts) (*screen, *ui.Tester) {
+	t.Helper()
+	if facts.Locale == "" {
+		facts.Locale = "zh-CN"
+	}
+	s := &screen{facts: facts}
+	s.actions = view.Actions{
+		SetLanguage:  func(app.Language) {},
+		CommitPath:   func(string) bool { return true },
+		Browse:       func() {},
+		Detect:       func() {},
+		OpenSettings: func() {},
+	}
+	return s, ui.NewTester(s.settings, settingsTestWidth, settingsTestHeight)
+}
+
 func clickField(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	target, ok := tt.AccessByRole(ui.RoleTextField, label)
@@ -320,147 +345,8 @@ func clickField(t *testing.T, tt *ui.Tester, label string) {
 	tt.ClickAt(target.Bounds.X+target.Bounds.W/2, target.Bounds.Y+target.Bounds.H/2)
 }
 
-func dialog(t *testing.T) (*screen, *ui.Tester) {
-	t.Helper()
-	s := &screen{facts: app.Facts{Locale: "zh-CN"}}
-	s.actions = view.Actions{
-		SetLanguage: func(app.Language) {},
-		CommitPath:  func(string) bool { return true },
-		Browse:      func() {},
-	}
-	tt := ui.NewTester(s.view, 480, 700)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("click the gear: %v", err)
-	}
-	return s, tt
-}
-
-func TestTheSettingsTabsBecomeOneDropdownWhenTheWindowIsNarrow(t *testing.T) {
-	wide := &screen{facts: app.Facts{Locale: "zh-CN", WindowWidth: 420}}
-	tt := ui.NewTester(wide.view, 420, 360)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("open settings: %v", err)
-	}
-	for _, label := range []string{"补丁源", "Lua 目录", "关于"} {
-		if !tt.HasText(label) {
-			t.Fatalf("wide texts %q, want the whole tab strip", tt.Texts())
-		}
-	}
-
-	narrow := &screen{facts: app.Facts{Locale: "zh-CN", WindowWidth: 380}}
-	tt = ui.NewTester(narrow.view, 380, 340)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("open settings: %v", err)
-	}
-	if tt.HasText("补丁源") {
-		t.Fatalf("narrow texts %q, the whole strip still overflows", tt.Texts())
-	}
-	committed := 0
-	narrow.actions = view.Actions{CommitPath: func(raw string) bool { committed++; return true }}
-	narrow.state.PathFocused = true
-	tt.Frame()
-	if err := tt.Click("通用"); err != nil {
-		t.Fatalf("open the tab dropdown: %v", err)
-	}
-	if err := tt.Click("补丁源"); err != nil {
-		t.Fatalf("choose the patch source tab: %v", err)
-	}
-	if narrow.state.Tab != int(app.TabPatchSource) {
-		t.Fatalf("tab = %d, want the patch source tab", narrow.state.Tab)
-	}
-	if committed != 1 || narrow.state.PathFocused {
-		t.Errorf("commits = %d focused %v, want the path draft committed as on the strip", committed, narrow.state.PathFocused)
-	}
-}
-
-func TestEverySettingsPageFitsTheSmallestWindow(t *testing.T) {
-	const width, height = 460, 700
-	for _, locale := range []string{"zh-CN", "en-US"} {
-		for health := app.HealthChecking; health <= app.HealthNetworkUnavailable; health++ {
-			facts := app.Facts{
-				Locale:          locale,
-				SteamPathValid:  true,
-				SteamPath:       `C:\Program Files (x86)\Steam`,
-				Deployment:      app.Applied,
-				PatchDownloaded: true,
-				Health:          health,
-				OnlineVersion:   "1.2.3",
-				UpdateChecked:   true,
-				AppVersion:      "0.2.1",
-				LuaRelative:     "config/lua",
-				LuaDir:          `C:\Program Files (x86)\Steam\config\lua`,
-				WindowWidth:     width,
-			}
-			closeLabel := "关闭"
-			if locale == "en-US" {
-				closeLabel = "Close"
-			}
-			mainScreen := map[string]bool{}
-			for _, text := range ui.NewTester((&screen{facts: facts}).view, width, height).Texts() {
-				mainScreen[text] = true
-			}
-
-			for _, tab := range app.Tabs() {
-				s := &screen{facts: facts}
-				s.state.SettingsOpen = true
-				s.state.Tab = int(tab)
-				tt := ui.NewTester(s.view, width, height)
-				closeRow, ok := tt.Find(closeLabel)
-				if !ok {
-					t.Fatalf("%s tab %v shows no close button", locale, tab)
-				}
-				for _, text := range tt.Texts() {
-					row, ok := tt.Find(text)
-					if !ok || mainScreen[text] || text == closeLabel {
-						continue
-					}
-					if row.Y+row.H > closeRow.Y {
-						t.Errorf("%s health %v tab %v: %q ends at %.0f below the close button at %.0f, the smallest window clips it", locale, health, tab, text, row.Y+row.H, closeRow.Y)
-					}
-					if row.X+row.W > width {
-						t.Errorf("%s health %v tab %v: %q reaches %.0f past the %d wide window", locale, health, tab, text, row.X+row.W, width)
-					}
-				}
-			}
-		}
-	}
-}
-
-func TestTheGearOpensTheSettingsDialogWithTheFiveTabs(t *testing.T) {
-	s, tt := dialog(t)
-	if !s.state.SettingsOpen {
-		t.Error("the dialog did not open")
-	}
-	for _, label := range []string{"通用", "补丁源", "Steam 设置", "Lua 目录", "关于", "关闭"} {
-		if !tt.HasText(label) {
-			t.Errorf("the dialog shows %q without %q", tt.Texts(), label)
-		}
-	}
-}
-
-func TestTheCloseButtonShutsTheDialog(t *testing.T) {
-	s, tt := dialog(t)
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatalf("click close: %v", err)
-	}
-	if s.state.SettingsOpen {
-		t.Error("the dialog stayed open")
-	}
-	if tt.HasText("补丁源") {
-		t.Errorf("the dialog is still built: %q", tt.Texts())
-	}
-}
-
-func TestAClickOutsideTheDialogKeepsItOpen(t *testing.T) {
-	s, tt := dialog(t)
-	tt.ClickAt(2, 2)
-	if !s.state.SettingsOpen || !tt.HasText("关闭") {
-		t.Errorf("the dialog closed on a click outside: %q", tt.Texts())
-	}
-}
-
 func TestTheGeneralTabOffersTheThemeAndReportsTheChoice(t *testing.T) {
-	s, tt := dialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	s.state.Language = int(app.LanguageChinese)
 	tt.Frame()
 	var picked []app.Theme
@@ -500,7 +386,7 @@ func TestTheGeneralTabOffersTheThemeAndReportsTheChoice(t *testing.T) {
 }
 
 func TestTheLanguageChoiceIsReportedAsSoonAsItIsPicked(t *testing.T) {
-	s, tt := dialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	s.state.Language = int(app.LanguageChinese)
 	tt.Frame()
 	var picked []app.Language
@@ -527,16 +413,13 @@ func TestTheLanguageChoiceIsReportedAsSoonAsItIsPicked(t *testing.T) {
 }
 
 func TestTheSteamTabCommitsThePathOnEnter(t *testing.T) {
-	s, tt := dialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	var committed []string
 	s.actions.CommitPath = func(raw string) bool {
 		committed = append(committed, raw)
 		return true
 	}
 
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
 	clickField(t, tt, "Steam 安装路径")
 	tt.Type(`D:\Steam`)
 	tt.Key(0, ui.KeyEnter)
@@ -550,12 +433,9 @@ func TestTheSteamTabCommitsThePathOnEnter(t *testing.T) {
 }
 
 func TestARejectedPathShowsTheInlineError(t *testing.T) {
-	s, tt := dialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	s.actions.CommitPath = func(string) bool { return false }
 
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatal(err)
-	}
 	clickField(t, tt, "Steam 安装路径")
 	tt.Type(`D:\Nope`)
 	tt.Key(0, ui.KeyEnter)
@@ -569,14 +449,11 @@ func TestARejectedPathShowsTheInlineError(t *testing.T) {
 }
 
 func TestTheSteamTabCommitsWhenTheFieldLosesFocus(t *testing.T) {
-	s, tt := dialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	var committed []string
 	s.actions.CommitPath = func(raw string) bool {
 		committed = append(committed, raw)
 		return true
-	}
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatal(err)
 	}
 	clickField(t, tt, "Steam 安装路径")
 	tt.Type(`D:\Steam`)
@@ -587,124 +464,14 @@ func TestTheSteamTabCommitsWhenTheFieldLosesFocus(t *testing.T) {
 	}
 }
 
-func TestTheSteamTabCommitsBeforeTheTabChanges(t *testing.T) {
-	s, tt := dialog(t)
-	var committed []string
-	s.actions.CommitPath = func(raw string) bool {
-		committed = append(committed, raw)
-		return true
-	}
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatal(err)
-	}
-	clickField(t, tt, "Steam 安装路径")
-	tt.Type(`D:\Steam`)
-	if err := tt.Click("通用"); err != nil {
-		t.Fatalf("switch to the General tab: %v", err)
-	}
-
-	if s.state.Tab != int(app.TabGeneral) {
-		t.Fatalf("the tab is %d, want General", s.state.Tab)
-	}
-	if !slices.Contains(committed, `D:\Steam`) {
-		t.Errorf("committed %v, the draft was lost when the tab changed", committed)
-	}
-}
-
-func TestTheSteamTabKeepsTheTypedDraftWhileTheDialogMovesBetweenTabs(t *testing.T) {
-	s, tt := dialog(t)
-	s.actions.CommitPath = func(string) bool { return false }
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatal(err)
-	}
-	clickField(t, tt, "Steam 安装路径")
-	tt.Type(`D:\Steam`)
-	if err := tt.Click("关于"); err != nil {
-		t.Fatal(err)
-	}
-	if s.state.PathDraft != `D:\Steam` {
-		t.Errorf("the draft is %q, want the typed path", s.state.PathDraft)
-	}
-}
-
 func TestBrowseAsksTheAppForADirectory(t *testing.T) {
-	s, tt := dialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	asked := 0
 	s.actions.Browse = func() { asked++ }
 
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatal(err)
-	}
 	clickButton(t, tt, "浏览…")
 	if asked != 1 {
 		t.Errorf("browse was asked %d times, want once", asked)
-	}
-}
-
-func TestTheDialogKeepsTheTabItWasLeftOn(t *testing.T) {
-	s, tt := dialog(t)
-	if err := tt.Click("Lua 目录"); err != nil {
-		t.Fatal(err)
-	}
-	if s.state.Tab != int(app.TabLua) {
-		t.Fatalf("the tab is %d, want the Lua tab", s.state.Tab)
-	}
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("设置"); err != nil {
-		t.Fatal(err)
-	}
-	if s.state.Tab != int(app.TabLua) {
-		t.Errorf("the dialog reopened on tab %d, want the remembered Lua tab", s.state.Tab)
-	}
-}
-
-func TestTheCloseButtonStaysVisibleWhileTheContentScrolls(t *testing.T) {
-	s, tt := dialog(t)
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Wheel(240, 200, 0, -400)
-	if !tt.HasText("关闭") {
-		t.Fatalf("texts %q, the close button scrolled out of the dialog", tt.Texts())
-	}
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatalf("click close after scrolling: %v", err)
-	}
-	if s.state.SettingsOpen {
-		t.Error("the dialog stayed open")
-	}
-}
-
-func TestTheDialogFitsTheSmallestWindowTheAppAllows(t *testing.T) {
-	s := &screen{facts: app.Facts{Locale: "zh-CN"}}
-	s.actions = view.Actions{
-		SetLanguage: func(app.Language) {},
-		CommitPath:  func(string) bool { return true },
-		Browse:      func() {},
-	}
-	tt := ui.NewTester(s.view, 320, 280)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("click the gear: %v", err)
-	}
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatalf("the close button is out of reach at the smallest window: %v", err)
-	}
-	if s.state.SettingsOpen {
-		t.Error("the dialog stayed open")
-	}
-}
-
-func TestTheEscapeKeyDoesNotCloseTheDialog(t *testing.T) {
-	s, tt := dialog(t)
-	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
-	if !s.state.SettingsOpen {
-		t.Error("Escape closed the settings dialog")
-	}
-	if !tt.HasText("关闭") {
-		t.Fatalf("texts %q, the dialog is gone", tt.Texts())
 	}
 }
 
@@ -998,17 +765,16 @@ func TestTheRiskLineShowsOnlyForAnUnadaptedOrMissingCore(t *testing.T) {
 	}
 }
 
-func TestTheRiskLineOpensTheSteamTab(t *testing.T) {
+func TestTheRiskLineAsksForTheSettingsWindow(t *testing.T) {
+	opened := 0
 	s := &screen{facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthNotAdapted}}
+	s.actions.OpenSettings = func() { opened++ }
 	tt := ui.NewTester(s.view, 480, 360)
 	if err := tt.Click("打开设置"); err != nil {
 		t.Fatalf("click the risk line: %v", err)
 	}
-	if !s.state.SettingsOpen {
-		t.Fatal("the risk line did not open the settings")
-	}
-	if s.state.Tab != int(app.TabSteam) {
-		t.Errorf("the settings opened on tab %d, want the Steam tab", s.state.Tab)
+	if opened != 1 {
+		t.Errorf("the risk line asked for the settings %d times, want once", opened)
 	}
 }
 
@@ -1019,14 +785,7 @@ func steamTab(t *testing.T, facts app.Facts, a view.Actions) (*screen, *ui.Teste
 	}
 	s := &screen{facts: facts}
 	s.actions = a
-	tt := ui.NewTester(s.view, 480, 720)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("click the gear: %v", err)
-	}
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
-	return s, tt
+	return s, ui.NewTester(s.settings, settingsTestWidth, settingsTestHeight)
 }
 
 func TestTheSteamTabOffersAutomaticDetection(t *testing.T) {
@@ -1058,23 +817,8 @@ func TestTheSteamTabSaysWhenNothingWasFound(t *testing.T) {
 	}
 }
 
-func compatDialog(t *testing.T) (*screen, *ui.Tester) {
-	t.Helper()
-	s := &screen{facts: app.Facts{Locale: "zh-CN"}}
-	s.actions = view.Actions{
-		SetLanguage: func(app.Language) {},
-		CommitPath:  func(string) bool { return true },
-		Browse:      func() {},
-	}
-	tt := ui.NewTester(s.view, 480, 700)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("click the gear: %v", err)
-	}
-	return s, tt
-}
-
 func TestTheCompatibilitySectionShowsTheHealthAndTheComponents(t *testing.T) {
-	s, tt := compatDialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	s.facts = app.Facts{
 		Locale:         "zh-CN",
 		SteamPathValid: true,
@@ -1085,9 +829,6 @@ func TestTheCompatibilitySectionShowsTheHealthAndTheComponents(t *testing.T) {
 		},
 	}
 	tt.Frame()
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
 	for _, want := range []string{"Steam 核心兼容性", "上游已适配（未缓存）", "详细信息"} {
 		if !tt.HasText(want) {
 			t.Fatalf("texts %q without %q", tt.Texts(), want)
@@ -1108,14 +849,11 @@ func TestTheCompatibilitySectionShowsTheHealthAndTheComponents(t *testing.T) {
 }
 
 func TestThePrewarmRunsFromTheBadgeAndFromTheDetails(t *testing.T) {
-	s, tt := compatDialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	s.facts = app.Facts{Locale: "zh-CN", SteamPathValid: true, SteamCfg: true, Health: app.HealthAdaptedNotCached}
 	ran := 0
 	s.actions.Prewarm = func() { ran++ }
 	tt.Frame()
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
 	if err := tt.Click("预热离线缓存"); err != nil {
 		t.Fatalf("click the prewarm button: %v", err)
 	}
@@ -1143,12 +881,7 @@ func TestTheCompatibilitySectionShowsThePrewarmState(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			s, tt := compatDialog(t)
-			s.facts = test.facts
-			tt.Frame()
-			if err := tt.Click("Steam 设置"); err != nil {
-				t.Fatalf("open the Steam tab: %v", err)
-			}
+			_, tt := settingsWindow(t, test.facts)
 			if !tt.HasText(test.text) {
 				t.Errorf("texts %q without %q", tt.Texts(), test.text)
 			}
@@ -1157,7 +890,7 @@ func TestTheCompatibilitySectionShowsThePrewarmState(t *testing.T) {
 }
 
 func TestTheDetailsOfferTheCacheForAnUncachedComponent(t *testing.T) {
-	s, tt := compatDialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	s.facts = app.Facts{
 		Locale:         "zh-CN",
 		SteamPathValid: true,
@@ -1170,9 +903,6 @@ func TestTheDetailsOfferTheCacheForAnUncachedComponent(t *testing.T) {
 	ran := 0
 	s.actions.Prewarm = func() { ran++ }
 	tt.Frame()
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
 	if err := tt.Click("详细信息"); err != nil {
 		t.Fatalf("expand the details: %v", err)
 	}
@@ -1187,82 +917,30 @@ func TestTheDetailsOfferTheCacheForAnUncachedComponent(t *testing.T) {
 	}
 }
 
-func TestTheSteamTabStacksItsCardsSixteenApart(t *testing.T) {
-	s, tt := compatDialog(t)
-	s.facts = app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthAdaptedNotCached}
-	tt.Frame()
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
-	tt.Frame()
-	edges := cardBorderRows(t, tt, 45, 415, 120, 700)
-	if len(edges) != 6 {
-		t.Fatalf("card edges at %v, want the 6 of three cards", edges)
-	}
-	for i := 2; i < len(edges); i += 2 {
-		if reach := edges[i] - edges[i-1]; reach != 17 {
-			t.Errorf("the cards at %v sit %d apart, want 16 DIP and the stroke below", edges, reach)
-		}
-	}
-}
-
-func TestTheHealthRowAndTheDetailsShareOneCard(t *testing.T) {
-	s, tt := compatDialog(t)
-	s.facts = app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthAdaptedNotCached}
-	tt.Frame()
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
-	tt.Frame()
-	heading := bounds(t, tt, ui.RoleText, "Steam 核心兼容性")
-	details, ok := tt.Find("详细信息")
-	if !ok {
-		t.Fatal("the details row is missing")
-	}
-	var edges []int
-	for _, y := range cardBorderRows(t, tt, 45, 415, 120, 700) {
-		if float32(y) > heading.Y-20 && float32(y) < details.Y+details.H+1 {
-			edges = append(edges, y)
-		}
-	}
-	if len(edges) != 2 {
-		t.Fatalf("card edges at %v around the health row and the details, want the 2 of one card", edges)
-	}
-	if float32(edges[0]) >= heading.Y || float32(edges[1]) < details.Y {
-		t.Errorf("the edges %v do not bracket the health row at %v and the details at %v", edges, heading.Y, details.Y)
-	}
-}
-
 func TestTheSteamPathRowGivesTheFieldTheRoomAndEndsAtTheCardEdge(t *testing.T) {
-	s, tt := compatDialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	s.facts = app.Facts{Locale: "zh-CN", SteamPathValid: true}
 	tt.Frame()
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
-	card := bounds(t, tt, ui.RoleGroup, "Steam 安装路径")
+	card := bounds(t, tt, ui.RoleText, "Steam 设置")
 	field := bounds(t, tt, ui.RoleTextField, "Steam 安装路径")
 	browse := bounds(t, tt, ui.RoleButton, "浏览…")
 	detect := bounds(t, tt, ui.RoleButton, "自动检测")
 	const cardPadding, rowGap = 16, 8
-	if gap := field.X - (card.X + cardPadding); gap < 0 || gap > 1 {
-		t.Errorf("the field starts %.1f past the card's text edge, want the card's edge", gap)
+	if gap := field.X - (card.X + cardPadding); gap < 16 || gap > 18 {
+		t.Errorf("the field starts %.1f past the group's edge, want the card's stroke and 16", gap)
 	}
 	if gap := browse.X - (field.X + field.W); gap < rowGap || gap > rowGap+1 {
 		t.Errorf("the field ends %.1f before the buttons, want the row's gap of %d", gap, rowGap)
 	}
-	if gap := card.X + card.W - cardPadding - (detect.X + detect.W); gap < 0 || gap > 1 {
-		t.Errorf("the buttons end %.1f before the card's edge, want it", gap)
+	if gap := card.X + card.W - cardPadding - (detect.X + detect.W); gap < 16 || gap > 18 {
+		t.Errorf("the buttons end %.1f before the group's edge, want the card's stroke and 16", gap)
 	}
 }
 
 func TestThePathRowLinesTheFieldUpWithItsButtons(t *testing.T) {
-	s, tt := compatDialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	s.facts = app.Facts{Locale: "zh-CN", SteamPathValid: true}
 	tt.Frame()
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
 	field := bounds(t, tt, ui.RoleTextField, "Steam 安装路径")
 	for _, name := range []string{"浏览…", "自动检测"} {
 		button := bounds(t, tt, ui.RoleButton, name)
@@ -1276,12 +954,9 @@ func TestThePathRowLinesTheFieldUpWithItsButtons(t *testing.T) {
 }
 
 func TestEachInfoIconTellsItsNoteOnHover(t *testing.T) {
-	s, tt := compatDialog(t)
+	s, tt := settingsWindow(t, app.Facts{})
 	s.facts = app.Facts{Locale: "zh-CN", SteamPathValid: true, SteamCfg: true, Health: app.HealthAdaptedNotCached}
 	tt.Frame()
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
 	notes := []string{
 		"默认入口：布局 A 用 dwmapi.dll，布局 B 用 version.dll。\n早期隔离入口：布局 A 的 version.dll，默认不启用。",
 		"steam.cfg 已锁定 Steam 客户端自动更新",
@@ -1334,17 +1009,12 @@ func TestTheSectionHeadingsSitInsideTheirCards(t *testing.T) {
 		Detect:      func() {},
 		Prewarm:     func() {},
 	}
-	tt := ui.NewTester(s.view, 460, 700)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("click the gear: %v", err)
-	}
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
+	tt := ui.NewTester(s.settings, settingsTestWidth, settingsTestHeight)
+	column := bounds(t, tt, ui.RoleText, "Steam 设置").X
 	for _, name := range []string{"注入入口", "Steam 核心兼容性"} {
 		heading := bounds(t, tt, ui.RoleText, name)
-		if gap := heading.X - 57; gap < -1 || gap > 1 {
-			t.Errorf("%q starts at %v, want the card's text edge at 57", name, heading.X)
+		if gap := heading.X - (column + 16); gap < -1 || gap > 1 {
+			t.Errorf("%q starts at %v, want the card's text edge at %v", name, heading.X, column+16)
 		}
 	}
 }
@@ -1366,13 +1036,7 @@ func TestTheCompatibilityDetailsKeepTheirRowsInsideTheCard(t *testing.T) {
 		Detect:      func() {},
 		Prewarm:     func() {},
 	}
-	tt := ui.NewTester(s.view, 460, 700)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatalf("click the gear: %v", err)
-	}
-	if err := tt.Click("Steam 设置"); err != nil {
-		t.Fatalf("open the Steam tab: %v", err)
-	}
+	tt := ui.NewTester(s.settings, settingsTestWidth, settingsTestHeight)
 	if err := tt.Click("详细信息"); err != nil {
 		t.Fatalf("expand the details: %v", err)
 	}
@@ -1382,10 +1046,10 @@ func TestTheCompatibilityDetailsKeepTheirRowsInsideTheCard(t *testing.T) {
 	if !ok {
 		t.Fatal("the details header is missing")
 	}
-	const panelEdge = 420
+	const panelEdge = 548
 	for _, text := range tt.Texts() {
-		if r, ok := tt.Find(text); ok && r.X >= 40 && r.Y >= header.Y+header.H && r.X+r.W > panelEdge {
-			t.Errorf("%q at %v runs past the dialog's edge %v", text, r, panelEdge)
+		if r, ok := tt.Find(text); ok && r.X >= 40 && r.X < panelEdge && r.Y >= header.Y+header.H && r.X+r.W > panelEdge {
+			t.Errorf("%q at %v runs past the card edge %v", text, r, panelEdge)
 		}
 	}
 	label := bounds(t, tt, ui.RoleText, "steamclient64.dll（特征码）")
@@ -1398,12 +1062,9 @@ func TestTheCompatibilityDetailsKeepTheirRowsInsideTheCard(t *testing.T) {
 func TestTheSteamCfgNoteAppearsOnlyWithTheFile(t *testing.T) {
 	note := "steam.cfg 已锁定 Steam 客户端自动更新"
 	for _, present := range []bool{false, true} {
-		s, tt := compatDialog(t)
+		s, tt := settingsWindow(t, app.Facts{})
 		s.facts = app.Facts{Locale: "zh-CN", SteamPathValid: true, SteamCfg: present}
 		tt.Frame()
-		if err := tt.Click("Steam 设置"); err != nil {
-			t.Fatalf("open the Steam tab: %v", err)
-		}
 		if _, ok := tt.AccessByRole(ui.RoleImage, note); ok != present {
 			t.Errorf("the steam.cfg icon shows %v, want %v", ok, present)
 		}
@@ -1452,6 +1113,7 @@ func tipShown(tt *ui.Tester, note string) bool {
 }
 
 // cardBorderRows returns the y of every row between top and bottom that a card's stroke covers across x0 to x1, in the light theme compatDialog draws.
+
 func cardBorderRows(t *testing.T, tt *ui.Tester, x0, x1, top, bottom int) []int {
 	t.Helper()
 	stroke := platformLook(t, false).Background.Mix(ui.Hex("#000000"), 0.059)
@@ -1481,28 +1143,74 @@ func bounds(t *testing.T, tt *ui.Tester, role ui.Role, name string) ui.Rect {
 	return target.Bounds
 }
 
-func TestTheGeneralTabPassesBothUpdateSwitchesToTheApp(t *testing.T) {
+func TestTheSettingsWindowSetsTheGroupsInTwoColumns(t *testing.T) {
+	_, tt := settingsWindow(t, app.Facts{})
+	left := []string{"Steam 设置", "补丁源"}
+	right := []string{"通用", "Lua 目录", "关于"}
+	for _, name := range left {
+		if x := bounds(t, tt, ui.RoleText, name).X; x != bounds(t, tt, ui.RoleText, left[0]).X {
+			t.Errorf("%q starts at %v, want the left column's %v", name, x, bounds(t, tt, ui.RoleText, left[0]).X)
+		}
+	}
+	for _, name := range right {
+		if x := bounds(t, tt, ui.RoleText, name).X; x != bounds(t, tt, ui.RoleText, right[0]).X {
+			t.Errorf("%q starts at %v, want the right column's %v", name, x, bounds(t, tt, ui.RoleText, right[0]).X)
+		}
+	}
+	gap := bounds(t, tt, ui.RoleText, right[0]).X - bounds(t, tt, ui.RoleText, left[0]).X
+	if gap != 544 {
+		t.Errorf("the columns start %v apart, want the column's 520 and the 24 between", gap)
+	}
+}
+
+func TestEverySettingsGroupFitsTheSettingsWindow(t *testing.T) {
+	for _, locale := range []string{"zh-CN", "en-US"} {
+		for health := app.HealthChecking; health <= app.HealthNetworkUnavailable; health++ {
+			_, tt := settingsWindow(t, app.Facts{
+				Locale:          locale,
+				SteamPathValid:  true,
+				SteamPath:       `C:\Program Files (x86)\Steam`,
+				Deployment:      app.Applied,
+				PatchDownloaded: true,
+				Health:          health,
+				OnlineVersion:   "1.2.3",
+				UpdateChecked:   true,
+				AppVersion:      "0.2.1",
+				LuaRelative:     "config/lua",
+				LuaDir:          `C:\Program Files (x86)\Steam\config\lua`,
+			})
+			tt.Frame()
+			for _, text := range tt.Texts() {
+				row, ok := tt.Find(text)
+				if !ok {
+					continue
+				}
+				if row.X+row.W > settingsTestWidth {
+					t.Errorf("%s health %v: %q reaches %.0f past the %d wide window", locale, health, text, row.X+row.W, settingsTestWidth)
+				}
+				if row.Y+row.H > settingsTestHeight {
+					t.Errorf("%s health %v: %q ends at %.0f below the %d high window", locale, health, text, row.Y+row.H, settingsTestHeight)
+				}
+			}
+		}
+	}
+}
+
+func TestTheAboutGroupPassesBothAppUpdateSwitchesToTheApp(t *testing.T) {
 	tests := []struct {
 		locale    string
-		gear      string
 		checks    string
 		downloads string
 	}{
-		{locale: "zh-CN", gear: "设置", checks: "自动检查更新", downloads: "自动下载并安装更新"},
-		{locale: "en-US", gear: "Settings", checks: "Automatic checks", downloads: "Automatic installs"},
+		{locale: "zh-CN", checks: "自动检查应用更新", downloads: "自动下载并安装应用更新"},
+		{locale: "en-US", checks: "Automatic app update checks", downloads: "Automatic app update installs"},
 	}
 	for _, test := range tests {
 		t.Run(test.locale, func(t *testing.T) {
-			s := &screen{facts: app.Facts{Locale: test.locale, AutomaticChecks: true}}
+			s, tt := settingsWindow(t, app.Facts{Locale: test.locale, AutomaticChecks: true})
 			var checks, downloads []bool
-			s.actions = view.Actions{
-				SetAutomaticChecks:    func(on bool) { checks = append(checks, on) },
-				SetAutomaticDownloads: func(on bool) { downloads = append(downloads, on) },
-			}
-			tt := ui.NewTester(s.view, 480, 700)
-			if err := tt.Click(test.gear); err != nil {
-				t.Fatalf("click the gear: %v", err)
-			}
+			s.actions.SetAutomaticChecks = func(on bool) { checks = append(checks, on) }
+			s.actions.SetAutomaticDownloads = func(on bool) { downloads = append(downloads, on) }
 			for _, label := range []string{test.checks, test.downloads} {
 				if !tt.HasText(label) {
 					t.Fatalf("texts = %q, want %q", tt.Texts(), label)
@@ -1601,7 +1309,7 @@ func TestTheWindowDrawsItsOwnTitleBarWhenTheSystemOneIsHidden(t *testing.T) {
 			t.Fatalf("wizard %v: no title bar group named %q in %+v", wizard, view.Title(), tt.AccessAll())
 		}
 		tt.ClickAt(416, 20)
-		if s.state.SettingsOpen || tt.HasText("补丁源") {
+		if tt.HasText("补丁源") {
 			t.Errorf("wizard %v: a press on the title bar reached the page", wizard)
 		}
 	}

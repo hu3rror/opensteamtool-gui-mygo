@@ -12,8 +12,6 @@ import (
 )
 
 type State struct {
-	SettingsOpen bool
-	Tab          int
 	Language     int
 	Theme        int
 	PathDraft    string
@@ -40,6 +38,7 @@ type State struct {
 type Actions struct {
 	SetLanguage           func(app.Language)
 	SetTheme              func(app.Theme)
+	OpenSettings          func()
 	CommitPath            func(raw string) bool
 	Browse                func()
 	Detect                func()
@@ -84,9 +83,6 @@ func Main(c *ui.Context, v app.View, st *State, a Actions) {
 			mainScreen(c, v, st, a)
 		})
 	})
-	if st.SettingsOpen {
-		settingsDialog(c, v, st, a)
-	}
 	confirm(c, v, a)
 }
 
@@ -320,7 +316,7 @@ func mainScreen(c *ui.Context, v app.View, st *State, a Actions) {
 		}
 		ui.Spacer(c)
 		if breeze.Button(c, text(v.Lang, settings)).Clicked() {
-			st.SettingsOpen = true
+			a.OpenSettings()
 		}
 	})
 	if copy, ok := explanationCopies[v.Explanation]; ok {
@@ -333,7 +329,7 @@ func mainScreen(c *ui.Context, v app.View, st *State, a Actions) {
 		actionRow(c, v, a)
 		secondaryRow(c, v, a)
 		updateSlot(c, v, a)
-		riskLine(c, v, st)
+		riskLine(c, v, a)
 	})
 	ui.Spacer(c)
 	ui.Row(c).Gap(t.Space(3)).Wrap().Children(func() {
@@ -354,15 +350,14 @@ func statusWords(v app.View) []string {
 	return words
 }
 
-func riskLine(c *ui.Context, v app.View, st *State) {
+func riskLine(c *ui.Context, v app.View, a Actions) {
 	label, ok := RiskLabel(v.Lang, v.Health)
 	if !v.Risk || !ok {
 		return
 	}
 	breeze.InfoBarActions(c, "warning", label, "", nil, func() {
 		if breeze.Button(c, text(v.Lang, riskSettings)).Clicked() {
-			st.Tab = int(app.TabSteam)
-			st.SettingsOpen = true
+			a.OpenSettings()
 		}
 	})
 }
@@ -566,8 +561,6 @@ func updateSlot(c *ui.Context, v app.View, a Actions) {
 	})
 }
 
-const tabsWidth float32 = 420
-
 const infoSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
   <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/>
   <rect x="7.2" y="6.6" width="1.6" height="4.8" rx="0.8" fill="currentColor"/>
@@ -590,112 +583,66 @@ func noteWithInfo(c *ui.Context, label func(), tip string) {
 	})
 }
 
-func changeTab(st *State, a Actions) {
-	if st.PathFocused {
-		st.commitPath(a)
-		st.PathFocused = false
-	}
-	if st.SourceFocused {
-		st.commitSource()
-		st.SourceFocused = false
-	}
-}
+const settingsColumnWidth float32 = 520
 
-func settingsDialog(c *ui.Context, v app.View, st *State, a Actions) {
+// Settings is the content of the settings window: the groups side by side, in the order
+// the main screen sends the user to them, scrolled only when the window is smaller than them.
+func Settings(c *ui.Context, v app.View, st *State, a Actions) {
+	breeze.Use(c)
 	t := c.Theme()
-	panel := func() {
-		column := ui.Column(c).Grow(1).MaxWidth(380).Gap(t.Space(3))
-		if v.WindowWidth > 0 {
-			column.Width(min(380, v.WindowWidth-40))
-		}
-		column.Children(func() {
-			breeze.Text(c, text(v.Lang, settings), breeze.TextTitle)
-			labels := tabLabels(v.Lang)
-			if v.WindowWidth > 0 && v.WindowWidth < tabsWidth {
-				value := labels[st.Tab]
-				if breeze.Select(c, &value, labels).Changed() {
-					st.Tab = slices.Index(labels, value)
-					changeTab(st, a)
-				}
-			} else if breeze.Tabs(c, &st.Tab, labels...).Changed() {
-				changeTab(st, a)
-			}
-			breeze.Scroll(c).Grow(1).Children(func() {
-				switch app.Tab(st.Tab) {
-				case app.TabGeneral:
-					generalPage(c, v, st, a)
-				case app.TabPatchSource:
-					patchSourcePage(c, v, st, a)
-				case app.TabSteam:
-					steamPage(c, v, st, a)
-				case app.TabLua:
-					luaPage(c, v, a)
-				case app.TabAbout:
-					aboutPage(c, v, a)
-				}
-			})
-			ui.Row(c).Justify(ui.End).Children(func() {
-				if breeze.Button(c, text(v.Lang, closeButton)).Clicked() {
-					st.SettingsOpen = false
-				}
-			})
+	labels := groupLabels(v.Lang)
+	group := func(title string, fn func()) {
+		ui.Column(c).Gap(t.Space(2)).Children(func() {
+			breeze.Text(c, title, breeze.TextHeading)
+			fn()
 		})
 	}
-	if breeze.Modal(c, &st.SettingsOpen, panel).Dismissed() {
-		st.SettingsOpen = true
-	}
-}
-
-func aboutPage(c *ui.Context, v app.View, a Actions) {
-	t := c.Theme()
-	breeze.Card(c, func() {
-		breeze.ActionRow(c, text(v.Lang, appVersionLabel), "", func() {
-			breeze.Text(c, v.AppVersion)
-		})
-		breeze.ActionRow(c, text(v.Lang, appUpdateRow), "", func() {
-			ui.Column(c).Gap(t.Space(1)).Children(func() {
-				if breeze.Button(c, text(v.Lang, checkToolUpdate)).Clicked() {
-					a.CheckAppUpdate()
-				}
-				if v.UpdateAvailable != "" {
-					breeze.Text(c, updateAvailableText(v.Lang, v.UpdateAvailable)).TextColor(t.TextMuted)
-				}
+	breeze.Scroll(c).Grow(1).Children(func() {
+		ui.Column(c).FillWidth().Padding(t.Space(6)).Children(func() {
+			ui.Row(c).Justify(ui.Center).AlignItems(ui.Start).Gap(t.Space(6)).Children(func() {
+				ui.Column(c).Width(settingsColumnWidth).Gap(t.Space(6)).Children(func() {
+					group(labels[0], func() { steamPage(c, v, st, a) })
+					group(labels[1], func() { patchSourcePage(c, v, st, a) })
+				})
+				ui.Column(c).Width(settingsColumnWidth).Gap(t.Space(6)).Children(func() {
+					group(labels[2], func() { generalPage(c, v, st, a) })
+					group(labels[3], func() { luaPage(c, v, a) })
+					group(labels[4], func() { aboutPage(c, v, a) })
+				})
 			})
-		})
-		breeze.ActionRow(c, text(v.Lang, openDownloadPage), "", func() {
-			if breeze.Button(c, text(v.Lang, openDownloadPage)).Clicked() {
-				a.OpenDownload()
-			}
-		})
-		breeze.ActionRow(c, text(v.Lang, projectPage), "", func() {
-			if breeze.Button(c, text(v.Lang, projectPage)).Clicked() {
-				a.OpenProject()
-			}
-		})
-		breeze.ActionRow(c, text(v.Lang, runWizard), text(v.Lang, runWizardHint), func() {
-			if breeze.Button(c, text(v.Lang, runWizard)).Clicked() {
-				a.WizardRerun()
-			}
 		})
 	})
 }
 
-func generalPage(c *ui.Context, v app.View, st *State, a Actions) {
+func aboutPage(c *ui.Context, v app.View, a Actions) {
 	t := c.Theme()
-	ui.Column(c).Gap(t.Space(2)).Children(func() {
+	ui.Column(c).Gap(t.Space(4)).Children(func() {
 		breeze.Card(c, func() {
-			labels := choiceLabels(v.Lang, followSystem, languageChinese, languageEnglish)
-			value := labels[st.Language]
-			if breeze.ComboRow(c, text(v.Lang, languageRow), "", &value, labels).Changed() {
-				st.Language = slices.Index(labels, value)
-				a.SetLanguage(app.Language(st.Language))
-			}
-			themes := choiceLabels(v.Lang, followSystem, themeDark, themeLight)
-			chosen := themes[st.Theme]
-			if breeze.ComboRow(c, text(v.Lang, themeRow), "", &chosen, themes).Changed() {
-				st.Theme = slices.Index(themes, chosen)
-				a.SetTheme(app.Theme(st.Theme))
-			}
+			breeze.ActionRow(c, text(v.Lang, appUpdateRow), v.AppVersion, func() {
+				ui.Column(c).Gap(t.Space(1)).Children(func() {
+					if breeze.Button(c, text(v.Lang, checkToolUpdate)).Clicked() {
+						a.CheckAppUpdate()
+					}
+					if v.UpdateAvailable != "" {
+						breeze.Text(c, updateAvailableText(v.Lang, v.UpdateAvailable)).TextColor(t.TextMuted)
+					}
+				})
+			})
+			breeze.ActionRow(c, text(v.Lang, openDownloadPage), "", func() {
+				if breeze.Button(c, text(v.Lang, openDownloadPage)).Clicked() {
+					a.OpenDownload()
+				}
+			})
+			breeze.ActionRow(c, text(v.Lang, projectPage), "", func() {
+				if breeze.Button(c, text(v.Lang, projectPage)).Clicked() {
+					a.OpenProject()
+				}
+			})
+			breeze.ActionRow(c, text(v.Lang, runWizard), text(v.Lang, runWizardHint), func() {
+				if breeze.Button(c, text(v.Lang, runWizard)).Clicked() {
+					a.WizardRerun()
+				}
+			})
 		})
 		breeze.Card(c, func() {
 			checks := v.AutomaticChecks
@@ -710,45 +657,66 @@ func generalPage(c *ui.Context, v app.View, st *State, a Actions) {
 	})
 }
 
+func generalPage(c *ui.Context, v app.View, st *State, a Actions) {
+	breeze.Card(c, func() {
+		labels := choiceLabels(v.Lang, followSystem, languageChinese, languageEnglish)
+		value := labels[st.Language]
+		if breeze.ComboRow(c, text(v.Lang, languageRow), "", &value, labels).Changed() {
+			st.Language = slices.Index(labels, value)
+			a.SetLanguage(app.Language(st.Language))
+		}
+		themes := choiceLabels(v.Lang, followSystem, themeDark, themeLight)
+		chosen := themes[st.Theme]
+		if breeze.ComboRow(c, text(v.Lang, themeRow), "", &chosen, themes).Changed() {
+			st.Theme = slices.Index(themes, chosen)
+			a.SetTheme(app.Theme(st.Theme))
+		}
+	})
+}
+
 func pathRow(c *ui.Context, v app.View, st *State, a Actions, label string, errorText key, description string) {
 	t := c.Theme()
-	breeze.ActionRow(c, label, description, func() {
-		submitted := false
-		ui.Column(c).Grow(1).Gap(t.Space(1.5)).Children(func() {
-			ui.Row(c).Gap(t.Space(2)).Children(func() {
-				input := breeze.TextInput(c, &st.PathDraft).
-					Label(label).
-					Bind(&st.PathHandle)
-				submitted = input.Submitted()
-				if st.PathError {
-					input.Error(text(v.Lang, errorText))
-				}
-				if breeze.Button(c, text(v.Lang, browse)).Clicked() {
-					a.Browse()
-				}
-				if breeze.Button(c, text(v.Lang, autoDetect)).Clicked() {
-					a.Detect()
-				}
-				if v.SteamCfg {
-					infoTip(c, text(v.Lang, steamCfgNote))
-				}
-			})
-			if st.PathError {
-				breeze.Text(c, text(v.Lang, errorText)).TextColor(t.Danger)
-			}
-			if st.PathNotFound {
-				breeze.Text(c, text(v.Lang, steamNotFound)).TextColor(t.Warning)
+	submitted := false
+	ui.Column(c).Padding(t.Space(4)).Gap(t.Space(2)).Children(func() {
+		ui.Row(c).Gap(t.Space(2)).Children(func() {
+			breeze.Text(c, label)
+			if v.SteamCfg {
+				infoTip(c, text(v.Lang, steamCfgNote))
 			}
 		})
-		if submitted {
-			st.commitPath(a)
+		if description != "" {
+			breeze.Text(c, description).TextColor(t.TextMuted)
 		}
-		focused := st.PathHandle.Focused(c)
-		if st.PathFocused && !focused && !submitted {
-			st.commitPath(a)
+		ui.Row(c).Gap(t.Space(2)).Children(func() {
+			input := breeze.TextInput(c, &st.PathDraft).Grow(1).
+				Label(label).
+				Bind(&st.PathHandle)
+			submitted = input.Submitted()
+			if st.PathError {
+				input.Error(text(v.Lang, errorText))
+			}
+			if breeze.Button(c, text(v.Lang, browse)).Clicked() {
+				a.Browse()
+			}
+			if breeze.Button(c, text(v.Lang, autoDetect)).Clicked() {
+				a.Detect()
+			}
+		})
+		if st.PathError {
+			breeze.Text(c, text(v.Lang, errorText)).TextColor(t.Danger)
 		}
-		st.PathFocused = focused
+		if st.PathNotFound {
+			breeze.Text(c, text(v.Lang, steamNotFound)).TextColor(t.Warning)
+		}
 	})
+	if submitted {
+		st.commitPath(a)
+	}
+	focused := st.PathHandle.Focused(c)
+	if st.PathFocused && !focused && !submitted {
+		st.commitPath(a)
+	}
+	st.PathFocused = focused
 }
 
 func steamPage(c *ui.Context, v app.View, st *State, a Actions) {

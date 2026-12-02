@@ -68,14 +68,13 @@ const (
 	themeRow                 key = "主题"
 	themeDark                key = "深色"
 	themeLight               key = "浅色"
-	appVersionLabel          key = "软件版本"
 	appUpdateRow             key = "应用更新"
 	projectPage              key = "项目主页"
 	checkToolUpdate          key = "检查应用更新"
 	updateAvailable          key = "发现新版本 %s"
-	automaticChecksRow       key = "自动检查更新"
+	automaticChecksRow       key = "自动检查应用更新"
 	automaticChecksHint      key = "启动后自动检查，此后每天一次"
-	automaticDownloadsRow    key = "自动下载并安装更新"
+	automaticDownloadsRow    key = "自动下载并安装应用更新"
 	automaticDownloadsHint   key = "后台下载，下次启动时生效"
 	openDownloadPage         key = "打开下载页"
 	runWizard                key = "重新运行向导"
@@ -84,7 +83,6 @@ const (
 	steamPathHint            key = "含 steam.exe 的目录"
 	steamPathError           key = "目录不存在或无法读取"
 	browse                   key = "浏览…"
-	closeButton              key = "关闭"
 	steamCfgNote             key = "steam.cfg 已锁定 Steam 客户端自动更新"
 	steamDialogTitle         key = "选择 Steam 目录"
 	officialRole             key = "官方源"
@@ -216,14 +214,13 @@ var copyTable = map[key]string{
 	themeRow:                 "Theme",
 	themeDark:                "Dark",
 	themeLight:               "Light",
-	appVersionLabel:          "App version",
 	appUpdateRow:             "App update",
 	projectPage:              "Project page",
 	checkToolUpdate:          "Check for app updates",
 	updateAvailable:          "Version %s is available",
-	automaticChecksRow:       "Automatic checks",
+	automaticChecksRow:       "Automatic app update checks",
 	automaticChecksHint:      "Checks at launch, then once a day.",
-	automaticDownloadsRow:    "Automatic installs",
+	automaticDownloadsRow:    "Automatic app update installs",
 	automaticDownloadsHint:   "Downloads in the background and applies at the next launch.",
 	openDownloadPage:         "Open the download page",
 	runWizard:                "Run the setup wizard again",
@@ -232,7 +229,6 @@ var copyTable = map[key]string{
 	steamPathHint:            "Folder with steam.exe",
 	steamPathError:           "The directory does not exist or cannot be read",
 	browse:                   "Browse…",
-	closeButton:              "Close",
 	steamCfgNote:             "steam.cfg already locks the Steam client's automatic updates",
 	steamDialogTitle:         "Choose the Steam directory",
 	officialRole:             "Official",
@@ -339,21 +335,16 @@ var mainStateKeys = map[app.MainState]key{
 	app.MainStartingSteam: startingSteam,
 	app.MainStoppingSteam: stoppingSteam,
 }
-var tabCopies = map[app.Tab]key{
-	app.TabGeneral:     tabGeneral,
-	app.TabPatchSource: tabPatchSource,
-	app.TabSteam:       tabSteam,
-	app.TabLua:         tabLua,
-	app.TabAbout:       tabAbout,
-}
 
-func tabLabels(l app.Lang) []string {
-	tabs := app.Tabs()
-	labels := make([]string, len(tabs))
-	for i, tab := range tabs {
-		labels[i] = text(l, tabCopies[tab])
+// groupLabels orders the groups so the ones the main screen sends the user to come first.
+func groupLabels(l app.Lang) []string {
+	return []string{
+		text(l, tabSteam),
+		text(l, tabPatchSource),
+		text(l, tabGeneral),
+		text(l, tabLua),
+		text(l, tabAbout),
 	}
-	return labels
 }
 
 type explanation struct{ title, body key }
@@ -447,7 +438,8 @@ func updateAvailableText(l app.Lang, version string) string {
 	return strings.Replace(text(l, updateAvailable), "%s", version, 1)
 }
 
-func Title() string { return "OpenSteamTool Manager MyGo" }
+func Title() string                   { return "OpenSteamTool Manager MyGo" }
+func SettingsTitle(l app.Lang) string { return text(l, settings) }
 
 func WizardStepLabel(l app.Lang, step app.WizardStep) string {
 	return strings.Replace(text(l, wizardStep), "%s", strconv.Itoa(int(step)+1), 1)

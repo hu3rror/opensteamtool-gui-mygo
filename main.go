@@ -27,6 +27,12 @@ const (
 	minContentHeight = 700
 )
 
+const (
+	settingsWidth     = 1120
+	settingsHeight    = 800
+	settingsMinHeight = 640
+)
+
 func locale() string {
 	langs := mygo.App.PreferredLanguages()
 	if len(langs) == 0 {
@@ -90,13 +96,47 @@ func main() {
 		s.windowWidth = func() float32 { return float32(win.ContentBounds().Width) }
 		s.onUI = win.Update
 		s.visible = func() bool { return win.IsVisible() && !win.IsMinimized() }
-		s.hide = win.Hide
+		var settings *mygo.Window
+		s.hide = func() {
+			if settings != nil {
+				settings.Hide()
+			}
+			win.Hide()
+		}
 		s.show = func() {
 			win.Restore()
 			win.Show()
 			win.Focus()
 		}
 		s.quit = mygo.App.Quit
+		s.settingsOpen = func() bool { return settings != nil && settings.IsVisible() }
+		s.showSettings = func() {
+			if settings == nil {
+				settings = mygo.NewWindow(mygo.WindowOptions{
+					Title:    view.SettingsTitle(s.resolvedLanguage()),
+					Width:    settingsWidth,
+					Height:   settingsHeight,
+					StateKey: "settings",
+					Content:  ui.View(s.settingsView),
+				})
+				settings.OnReadyToShow(func() {
+					bounds := settings.ContentBounds()
+					if bounds.Width < settingsWidth || bounds.Height < settingsMinHeight {
+						settings.SetContentSize(max(bounds.Width, settingsWidth), max(bounds.Height, settingsMinHeight))
+					}
+					width, height := settings.Size()
+					settings.SetMinimumSize(settingsWidth+width-bounds.Width, settingsMinHeight+height-bounds.Height)
+				})
+				settings.OnClose(func(e *mygo.CloseEvent) {
+					e.PreventDefault()
+					settings.Hide()
+				})
+			} else {
+				settings.SetTitle(view.SettingsTitle(s.resolvedLanguage()))
+			}
+			settings.Show()
+			settings.Focus()
+		}
 		// The update's relaunch quits the app first, and a window that cancels that quit cancels the relaunch with it.
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { s.beginQuit() })
 		win.OnClose(func(e *mygo.CloseEvent) {
