@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0] - 2026-12-02
+
+### Changed
+
+- The status line at the bottom of the main screen stays there. It used to move with the content above it.
+- The main window opens at 460×500 instead of 460×700, and no longer reopens at a size it was stretched to. The setup wizard keeps 460×700 and reaches it with a short animated resize, skipped when the desktop asks for less motion.
+
+### Fixed
+
+- Quitting from the tray with the settings window open ends the app. Before, the windows closed and the process stayed behind, and the next Exit had no window to confirm in.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added
