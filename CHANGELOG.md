@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0] - 2026-12-02
+
+### Added
+
+- Settings open in a window of their own. Steam, the patch source, general, the Lua folders and About stand side by side in two columns, so every setting is on screen at once instead of behind tabs.
+- The settings window opens at 1120×800, remembers the size and position it was left at, and closes without stopping the app.
+
+### Changed
+
+- Settings rows take the full 520-wide column, so a row no longer wraps its control below the title.
+- The two automatic app update switches moved from General to About, next to the version, the manual check and the download page. They read **Automatic app update checks** and **Automatic app update installs**.
+- The Steam path is a block of its own: title and hint above, the field and its two buttons below, the field taking the row's leftover width.
+- The main screen centres its content in the window instead of leaving the space at the bottom.
+
+### Removed
+
+- The settings tab strip and the dropdown that replaced it in narrow windows, the Close button (the window's title bar closes it), and the separate App version row; the version now sits under App update.
+
 ## [0.5.2] - 2026-12-01
 
 ### Fixed
