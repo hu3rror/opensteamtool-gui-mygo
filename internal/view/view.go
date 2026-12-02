@@ -75,7 +75,7 @@ func Main(c *ui.Context, v app.View, st *State, a Actions) {
 	t := c.Theme()
 	ui.Column(c).Fill().Children(func() {
 		titleBar(c, v)
-		ui.Column(c).FillWidth().Grow(1).Padding(t.Space(6)).Gap(t.Space(2)).Children(func() {
+		ui.Column(c).FillWidth().Grow(1).Padding(t.Space(6)).Gap(t.Space(2)).Justify(ui.Center).Children(func() {
 			if v.Wizard.Open {
 				wizard(c, v, st, a)
 				return
@@ -331,7 +331,6 @@ func mainScreen(c *ui.Context, v app.View, st *State, a Actions) {
 		updateSlot(c, v, a)
 		riskLine(c, v, a)
 	})
-	ui.Spacer(c)
 	ui.Row(c).Gap(t.Space(3)).Wrap().Children(func() {
 		for _, word := range statusWords(v) {
 			breeze.Text(c, word, breeze.TextCaption).Role(ui.RoleStatus).TextColor(t.TextMuted)
