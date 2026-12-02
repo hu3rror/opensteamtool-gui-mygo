@@ -38,6 +38,7 @@ type session struct {
 	compatStamp string
 
 	frame       func()
+	resize      func(wizard bool)
 	windowWidth func() float32
 	retray      func()
 
@@ -79,6 +80,7 @@ func newSession(host rt.Runtime, sleep func(time.Duration), locale string, cfg c
 		cfg:          cfg,
 		dir:          dir,
 		frame:        func() {},
+		resize:       func(bool) {},
 		onUI:         func(fn func()) { fn() },
 		visible:      func() bool { return true },
 		hide:         func() {},

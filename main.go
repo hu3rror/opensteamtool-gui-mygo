@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -24,7 +25,8 @@ var trayIcon []byte
 
 const (
 	minContentWidth  = 460
-	minContentHeight = 700
+	minContentHeight = 500
+	wizardHeight     = 700
 )
 
 const (
@@ -83,16 +85,27 @@ func main() {
 		s.setDownloads = updater.SetAutomaticDownloads
 		s.watchUpdates = updater.OnChange
 		s.followUpdater()
+		height := minContentHeight
+		if s.wizardOpen() {
+			height = wizardHeight
+		}
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:          view.Title(),
 			Width:          minContentWidth,
-			Height:         minContentHeight,
-			StateKey:       "main",
+			Height:         height,
 			Content:        ui.View(s.view),
 			TitleBarStyle:  mygo.TitleBarHidden,
 			TitleBarHeight: 48,
 		})
 		s.frame = win.Invalidate
+		resize := &resizer{win: win}
+		s.resize = func(wizard bool) {
+			if wizard {
+				resize.to(wizardHeight)
+				return
+			}
+			resize.to(minContentHeight)
+		}
 		s.windowWidth = func() float32 { return float32(win.ContentBounds().Width) }
 		s.onUI = win.Update
 		s.visible = func() bool { return win.IsVisible() && !win.IsMinimized() }
@@ -180,6 +193,32 @@ func main() {
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+type resizer struct {
+	win *mygo.Window
+	gen atomic.Int64
+}
+
+func (r *resizer) to(height int) {
+	gen := r.gen.Add(1)
+	bounds := r.win.ContentBounds()
+	width, from := int(max(bounds.Width, minContentWidth)), int(bounds.Height)
+	if from == height || mygo.Theme.Preferences().ReduceMotion {
+		r.win.SetContentSize(width, height)
+		return
+	}
+	go func() {
+		const steps, step = 12, 14 * time.Millisecond
+		for i := 1; i <= steps; i++ {
+			time.Sleep(step)
+			if r.gen.Load() != gen {
+				return
+			}
+			p := ui.EaseOut(float32(i) / steps)
+			r.win.SetContentSize(width, int(float32(from)+(float32(height)-float32(from))*p))
+		}
+	}()
 }
 
 func trayMenu(s *session, update *mygo.MenuItem) *mygo.Menu {

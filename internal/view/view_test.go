@@ -246,6 +246,26 @@ func TestTheStateWordIsReadAsStatusText(t *testing.T) {
 		t.Errorf("role %v name %q", info.Role, info.Name)
 	}
 }
+func TestTheStatusRowStaysAtTheBottomOfTheMainWindow(t *testing.T) {
+	facts := app.Facts{Locale: "zh-CN", SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true}
+	const width, titleBar, padding, gap = 460, 48, 24, 8
+	for _, height := range []int{500, 900} {
+		s := &screen{facts: facts}
+		tt := ui.NewTester(s.view, width, height)
+		tt.SetTitleBar(ui.TitleBar{Height: titleBar})
+		status := bounds(t, tt, ui.RoleStatus, "Steam 未运行")
+		if got := float32(height) - (status.Y + status.H); got != padding {
+			t.Errorf("at %d the status row ends %v above the bottom, want the %v padding", height, got, padding)
+		}
+		mark := bounds(t, tt, ui.RoleStatus, "已应用")
+		lowest := bounds(t, tt, ui.RoleButton, "检查补丁更新")
+		above := mark.Y - (titleBar + padding)
+		below := (status.Y - gap) - (lowest.Y + lowest.H)
+		if diff := above - below; diff < -1 || diff > 1 {
+			t.Errorf("at %d the content sits %v below the title bar and %v above the status row, want it centred", height, above, below)
+		}
+	}
+}
 
 func TestTheApplyFailureIsReadAsOneStatusNamedByTheMark(t *testing.T) {
 	tt := shown(t, app.Facts{SteamPathValid: true, PatchDownloaded: true, PatchComplete: true, PatchFailed: true})

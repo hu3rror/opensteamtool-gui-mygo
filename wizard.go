@@ -78,6 +78,7 @@ func (s *session) openWizard() {
 	if s.frame != nil {
 		s.draw()
 	}
+	s.resize(true)
 }
 
 func (s *session) syncWizard(facts app.Facts) {
@@ -177,6 +178,7 @@ func (s *session) finishWizard() {
 	}
 	s.uiState.SetSource(source.OrDefault(s.config().Source))
 	s.draw()
+	s.resize(false)
 }
 
 func (s *session) setWizardDownload(state app.WizardDownloadState, failure app.Result) {

@@ -20,6 +20,20 @@ func wizardSession(t *testing.T, host rt.Runtime, cfg config.Config) *session {
 	return newSession(host, noSleep, "zh-CN", cfg, false, t.TempDir())
 }
 
+func TestTheWizardAndTheMainScreenTakeTheirOwnWindowHeights(t *testing.T) {
+	steam := t.TempDir()
+	s := newSession(&rt.Fake{Dirs: map[string]bool{steam: true}}, noSleep, "zh-CN", config.Config{SteamPath: steam, Language: app.LanguageChinese}, true, t.TempDir())
+	var calls []bool
+	s.resize = func(wizard bool) { calls = append(calls, wizard) }
+
+	s.actions.WizardRerun()
+	s.actions.WizardSkip()
+
+	if want := []bool{true, false}; !slices.Equal(calls, want) {
+		t.Fatalf("resize calls = %v, want %v: the wizard opens the tall window and the main screen restores the short one", calls, want)
+	}
+}
+
 func TestTheRerunStartsFromTheSavedValues(t *testing.T) {
 	steam := t.TempDir()
 	host := &rt.Fake{Dirs: map[string]bool{steam: true}}

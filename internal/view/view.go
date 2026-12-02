@@ -75,12 +75,17 @@ func Main(c *ui.Context, v app.View, st *State, a Actions) {
 	t := c.Theme()
 	ui.Column(c).Fill().Children(func() {
 		titleBar(c, v)
-		ui.Column(c).FillWidth().Grow(1).Padding(t.Space(6)).Gap(t.Space(2)).Justify(ui.Center).Children(func() {
-			if v.Wizard.Open {
+		if v.Wizard.Open {
+			ui.Column(c).FillWidth().Grow(1).Padding(t.Space(6)).Gap(t.Space(2)).Children(func() {
 				wizard(c, v, st, a)
-				return
-			}
-			mainScreen(c, v, st, a)
+			})
+			return
+		}
+		ui.Column(c).FillWidth().Grow(1).Padding(t.Space(6)).Gap(t.Space(2)).Children(func() {
+			ui.Column(c).FillWidth().Grow(1).Gap(t.Space(2)).Justify(ui.Center).Children(func() {
+				mainContent(c, v, a)
+			})
+			statusRow(c, v)
 		})
 	})
 	confirm(c, v, a)
@@ -302,7 +307,7 @@ func downloadShape(c *ui.Context, v app.View) {
 	})
 }
 
-func mainScreen(c *ui.Context, v app.View, st *State, a Actions) {
+func mainContent(c *ui.Context, v app.View, a Actions) {
 	t := c.Theme()
 	mark := text(v.Lang, mainStateKeys[v.MainState])
 	applyFailed := v.MainState == app.MainPatchFailed
@@ -331,6 +336,10 @@ func mainScreen(c *ui.Context, v app.View, st *State, a Actions) {
 		updateSlot(c, v, a)
 		riskLine(c, v, a)
 	})
+}
+
+func statusRow(c *ui.Context, v app.View) {
+	t := c.Theme()
 	ui.Row(c).Gap(t.Space(3)).Wrap().Children(func() {
 		for _, word := range statusWords(v) {
 			breeze.Text(c, word, breeze.TextCaption).Role(ui.RoleStatus).TextColor(t.TextMuted)
