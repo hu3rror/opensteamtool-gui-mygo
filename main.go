@@ -141,8 +141,7 @@ func main() {
 					settings.SetMinimumSize(settingsWidth+width-bounds.Width, settingsMinHeight+height-bounds.Height)
 				})
 				settings.OnClose(func(e *mygo.CloseEvent) {
-					e.PreventDefault()
-					settings.Hide()
+					s.closeSettings(e, settings.Hide)
 				})
 			} else {
 				settings.SetTitle(view.SettingsTitle(s.resolvedLanguage()))
@@ -152,6 +151,7 @@ func main() {
 		}
 		// The update's relaunch quits the app first, and a window that cancels that quit cancels the relaunch with it.
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { s.beginQuit() })
+		mygo.App.OnQuitCanceled(s.cancelQuit)
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if !s.closeWindow() {
 				e.PreventDefault()

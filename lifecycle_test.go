@@ -108,6 +108,25 @@ func TestQuittingClosesTheWindowInsteadOfHidingIt(t *testing.T) {
 	}
 }
 
+func TestASettingsCloseHidesTheWindowUnlessTheAppIsQuitting(t *testing.T) {
+	s := newTestSession(t, &rt.Fake{}, t.TempDir())
+	hides := 0
+	hide := func() { hides++ }
+
+	e := &mygo.CloseEvent{}
+	s.closeSettings(e, hide)
+	if !e.DefaultPrevented() || hides != 1 {
+		t.Fatalf("prevented = %v, hides = %d: closing the settings window must only hide it", e.DefaultPrevented(), hides)
+	}
+
+	e = &mygo.CloseEvent{}
+	s.beginQuit()
+	s.closeSettings(e, hide)
+	if e.DefaultPrevented() {
+		t.Fatal("the settings window held its close back during a quit, and MyGo cancels the whole quit for it")
+	}
+}
+
 func TestAQuitFromTheAppEndsTheWizardInsteadOfHidingIt(t *testing.T) {
 	s := newTestSession(t, &rt.Fake{}, t.TempDir())
 	s.tray = true

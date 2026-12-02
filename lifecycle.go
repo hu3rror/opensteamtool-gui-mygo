@@ -5,6 +5,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egoist/mygo"
+
 	"opensteamtool-gui-mygo/internal/app"
 	"opensteamtool-gui-mygo/internal/deploy"
 	"opensteamtool-gui-mygo/internal/view"
@@ -36,6 +38,18 @@ func (s *session) closeWindow() bool {
 
 func (s *session) beginQuit() {
 	s.quitting = true
+}
+
+func (s *session) cancelQuit() {
+	s.quitting = false
+}
+
+func (s *session) closeSettings(e *mygo.CloseEvent, hide func()) {
+	if s.quitting {
+		return
+	}
+	e.PreventDefault()
+	hide()
 }
 
 func (s *session) toggle() {
