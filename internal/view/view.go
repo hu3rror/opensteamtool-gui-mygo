@@ -818,7 +818,7 @@ func patchSourcePage(c *ui.Context, v app.View, st *State, a Actions) {
 		return
 	}
 	outsideCard(c, 3, func() {
-		if breeze.Button(c, text(v.Lang, applyAndDownload)).Clicked() {
+		if breeze.Button(c, text(v.Lang, applySource)).Clicked() {
 			if chosen, ok := a.ApplySource(draft); ok {
 				st.SetSource(chosen)
 				st.Entry = source.Effective(chosen, st.Entry)

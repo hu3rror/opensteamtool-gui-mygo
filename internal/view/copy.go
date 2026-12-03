@@ -99,7 +99,7 @@ const (
 	entryChoiceHint          key = "默认入口：布局 A 用 dwmapi.dll，布局 B 用 version.dll。\n早期隔离入口：布局 A 的 version.dll，默认不启用。"
 	entryDefault             key = "默认"
 	entryEarly               key = "早期隔离"
-	applyAndDownload         key = "应用并下载"
+	applySource              key = "应用补丁源"
 	checkUpdate              key = "检查补丁更新"
 	downloadNewVersion       key = "下载并解压新版本"
 	checking                 key = "检查中…"
@@ -250,7 +250,7 @@ var copyTable = map[key]string{
 	entryChoiceHint:          "Default entry: layout A uses dwmapi.dll, layout B uses version.dll.\nEarly isolation entry: layout A's version.dll, disabled by default.",
 	entryDefault:             "Default",
 	entryEarly:               "Early isolation",
-	applyAndDownload:         "Apply and download",
+	applySource:              "Apply patch source",
 	checkUpdate:              "Check for patch updates",
 	downloadNewVersion:       "Download and extract the new version",
 	checking:                 "Checking…",

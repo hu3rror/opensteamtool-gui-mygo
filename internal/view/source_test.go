@@ -51,7 +51,7 @@ func TestThePatchSourceTabListsTheBuiltinsByRepository(t *testing.T) {
 			t.Errorf("the patch source group still shows %q: %q", gone, tt.Texts())
 		}
 	}
-	if tt.HasText("应用并下载") {
+	if tt.HasText("应用补丁源") {
 		t.Errorf("the apply button shows for an untouched draft: %q", tt.Texts())
 	}
 }
@@ -114,17 +114,17 @@ func TestPickingAnotherSourceOffersTheApplyAndAppliesIt(t *testing.T) {
 		t.Fatalf("pick the SteamDaddy source: %v", err)
 	}
 	tt.Frame()
-	if !tt.HasText("应用并下载") {
+	if !tt.HasText("应用补丁源") {
 		t.Fatalf("the draft differs without an apply button: %q", tt.Texts())
 	}
-	if err := tt.Click("应用并下载"); err != nil {
+	if err := tt.Click("应用补丁源"); err != nil {
 		t.Fatalf("apply the draft: %v", err)
 	}
 	if s.state.Source.Key != source.KeySteamDaddy {
 		t.Errorf("the applied source is %q, want the SteamDaddy one", s.state.Source.Key)
 	}
 	tt.Frame()
-	if tt.HasText("应用并下载") {
+	if tt.HasText("应用补丁源") {
 		t.Errorf("the apply button stayed after applying: %q", tt.Texts())
 	}
 }
@@ -147,7 +147,7 @@ func TestARejectedCustomAddressShowsTheInlineError(t *testing.T) {
 	if s.state.Source.Key != source.KeyCommunity {
 		t.Errorf("a rejected address changed the saved source to %q", s.state.Source.Key)
 	}
-	if tt.HasText("应用并下载") {
+	if tt.HasText("应用补丁源") {
 		t.Errorf("a rejected address offered an apply: %q", tt.Texts())
 	}
 }
@@ -167,7 +167,7 @@ func TestACustomAddressMatchingABuiltinCollapsesToIt(t *testing.T) {
 	if s.state.SourceChoice != source.KeyCommunity {
 		t.Errorf("the address collapsed to %q, want the community source", s.state.SourceChoice)
 	}
-	if tt.HasText("应用并下载") {
+	if tt.HasText("应用补丁源") {
 		t.Errorf("the collapsed address still offers an apply: %q", tt.Texts())
 	}
 	if tt.HasText("地址无效：需要 github.com 仓库地址") {
@@ -187,12 +187,12 @@ func TestACustomAddressCanBeApplied(t *testing.T) {
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
 
-	if !tt.HasText("应用并下载") {
+	if !tt.HasText("应用补丁源") {
 		t.Fatalf("a valid custom address offers no apply: %q", tt.Texts())
 	}
 	tt.Scroll(240, 400, 0, 400)
 	tt.Frame()
-	if err := tt.Click("应用并下载"); err != nil {
+	if err := tt.Click("应用补丁源"); err != nil {
 		t.Fatalf("apply the custom address: %v", err)
 	}
 	if s.state.Source.Key != "https://github.com/someone/patch" {
@@ -202,7 +202,7 @@ func TestACustomAddressCanBeApplied(t *testing.T) {
 		t.Errorf("the address field reads %q after applying", s.state.SourceCustom)
 	}
 	tt.Frame()
-	if tt.HasText("应用并下载") {
+	if tt.HasText("应用补丁源") {
 		t.Errorf("the apply button stayed after applying the address: %q", tt.Texts())
 	}
 }
@@ -279,7 +279,7 @@ func TestTheSourceDraftSurvivesATabSwitch(t *testing.T) {
 	if s.state.SourceChoice != source.KeySteamDaddy {
 		t.Errorf("the draft reads %q, want the picked source", s.state.SourceChoice)
 	}
-	if !tt.HasText("应用并下载") {
+	if !tt.HasText("应用补丁源") {
 		t.Errorf("the draft was lost on a tab switch: %q", tt.Texts())
 	}
 }

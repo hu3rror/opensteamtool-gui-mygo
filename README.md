@@ -73,7 +73,7 @@ Hovering a source row shows its role and layout, and the official source adds it
 | Tab | Holds |
 |---|---|
 | General | Interface language, theme, **Automatic checks**, **Automatic installs** |
-| Patch source | Source choice, custom repository, and **Apply and download** when the draft differs from the deployed source |
+| Patch source | Source choice, custom repository, and **Apply patch source** when the draft differs from the deployed source |
 | Steam | Steam installation path with automatic detection, injection entry, `steam.cfg` note, Steam core compatibility |
 | Lua folder | The folder the current layout loads `.lua` scripts from, with its full path and whether `manifest.lua` is in place; a button opens it, and the tray menu opens it too |
 | About | App version, app update check with the newer version when there is one, the download page, project page, setup wizard |
