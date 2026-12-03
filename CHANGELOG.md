@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0] - 2026-12-03
+
+### Added
+
+- The main screen shows a progress bar under **Downloading the patch…** while the patch downloads. Before, only the text showed.
+- The setup wizard's download step shows the same bar, inside a card that matches the other steps of the wizard.
+
+### Changed
+
+- The patch source button reads **Apply patch source**. It used to read **Apply and download** and downloaded nothing; downloading stays on the main screen.
+
 ## [0.7.0] - 2026-12-02
 
 ### Changed
