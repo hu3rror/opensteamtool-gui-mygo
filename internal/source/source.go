@@ -22,9 +22,10 @@ const (
 )
 
 const (
-	KeyOfficial   = "official"
-	KeyCommunity  = "community"
-	KeySteamDaddy = "steamdaddy"
+	KeyOfficial         = "official"
+	KeyCommunity        = "community"
+	KeyBetterSteamTools = "bettersteamtools"
+	KeySteamDaddy       = "steamdaddy"
 )
 
 type Source struct {
@@ -37,6 +38,7 @@ type Source struct {
 var builtins = []Source{
 	{Key: KeyOfficial, Repository: "OpenSteam001/OpenSteamTool", Layout: LayoutOpenSteamTool},
 	{Key: KeyCommunity, Repository: "huanyuejue/OpenSteamTool", Layout: LayoutOpenSteamTool},
+	{Key: KeyBetterSteamTools, Repository: "madoiscool/BetterSteamTools", Layout: LayoutOpenSteamTool},
 	{Key: KeySteamDaddy, Repository: "Contrary-v2/SteamDaddy-Dll", Layout: LayoutSteamDaddy},
 }
 
@@ -45,7 +47,12 @@ func Builtins() []Source {
 }
 
 func Community() Source {
-	return builtins[1]
+	for _, builtin := range builtins {
+		if builtin.Key == KeyCommunity {
+			return builtin
+		}
+	}
+	panic("the community source is missing")
 }
 
 func OrDefault(s Source) Source {
@@ -253,7 +260,7 @@ func (s Source) EntryState(entry Entry) EntryState {
 	if !s.Layout.Has(entry) {
 		return EntryHidden
 	}
-	if entry != EntryDefault && s.Key == KeyOfficial {
+	if entry != EntryDefault && (s.Key == KeyOfficial || s.Key == KeyBetterSteamTools) {
 		return EntryUnavailable
 	}
 	return EntrySelectable

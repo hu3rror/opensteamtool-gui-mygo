@@ -46,6 +46,7 @@ The output lands in `build/windows-amd64/`; when NSIS is available, the installe
 |---|---|---|---|
 | Official | [`OpenSteam001/OpenSteamTool`](https://github.com/OpenSteam001/OpenSteamTool) | OpenSteamTool | Upstream is long unmaintained; the app warns when you pick it |
 | Community-maintained | [`huanyuejue/OpenSteamTool`](https://github.com/huanyuejue/OpenSteamTool) | OpenSteamTool | The default source |
+| BetterSteamTools | [`madoiscool/BetterSteamTools`](https://github.com/madoiscool/BetterSteamTools) | OpenSteamTool | A community fork of OpenSteamTool; its releases ship only the default entry |
 | SteamDaddy | [`Contrary-v2/SteamDaddy-Dll`](https://github.com/Contrary-v2/SteamDaddy-Dll) | SteamDaddy | Different layout and injection entry |
 | Custom | any `owner/repo` on GitHub | OpenSteamTool | The release should carry a `*-Release.zip` asset; any other `.zip` is taken as well |
 

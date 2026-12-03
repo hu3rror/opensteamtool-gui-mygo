@@ -615,11 +615,11 @@ func Settings(c *ui.Context, v app.View, st *State, a Actions) {
 	breeze.Scroll(c).Grow(1).Children(func() {
 		ui.Column(c).FillWidth().Padding(t.Space(6)).Children(func() {
 			ui.Row(c).Justify(ui.Center).AlignItems(ui.Start).Gap(t.Space(6)).Children(func() {
-				ui.Column(c).Width(settingsColumnWidth).Gap(t.Space(6)).Children(func() {
+				ui.Column(c).Width(settingsColumnWidth).Gap(t.Space(5)).Children(func() {
 					group(labels[0], func() { steamPage(c, v, st, a) })
 					group(labels[1], func() { patchSourcePage(c, v, st, a) })
 				})
-				ui.Column(c).Width(settingsColumnWidth).Gap(t.Space(6)).Children(func() {
+				ui.Column(c).Width(settingsColumnWidth).Gap(t.Space(5)).Children(func() {
 					group(labels[2], func() { generalPage(c, v, st, a) })
 					group(labels[3], func() { luaPage(c, v, a) })
 					group(labels[4], func() { aboutPage(c, v, a) })

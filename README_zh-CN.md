@@ -45,6 +45,7 @@ go tool mygo build
 |---|---|---|---|
 | 官方源 | [`OpenSteam001/OpenSteamTool`](https://github.com/OpenSteam001/OpenSteamTool) | OpenSteamTool | 上游已长期停更，选中时程序会提示 |
 | 社区维护源 | [`huanyuejue/OpenSteamTool`](https://github.com/huanyuejue/OpenSteamTool) | OpenSteamTool | 默认源 |
+| BetterSteamTools 源 | [`madoiscool/BetterSteamTools`](https://github.com/madoiscool/BetterSteamTools) | OpenSteamTool | OpenSteamTool 的社区分支，发布只带默认入口 |
 | SteamDaddy 源 | [`Contrary-v2/SteamDaddy-Dll`](https://github.com/Contrary-v2/SteamDaddy-Dll) | SteamDaddy | 布局和注入入口都不同 |
 | 自定义源 | 任意 GitHub `owner/repo` | OpenSteamTool | 发布里最好带 `*-Release.zip`，其他 `.zip` 也能接受 |
 **补丁和程序各自更新。** 补丁按所选源查最新发布并缓存，每个源只留一份，`v1.2.3` 和 `1.2.3` 算同一版。程序自己也会检查新版本，下载签名过的更新并重启到新版；安装失败时，正在运行的版本照常可用。

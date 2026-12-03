@@ -81,8 +81,11 @@ type Mirror struct {
 }
 
 func ForSource(s source.Source) Mirror {
-	if source.OrDefault(s).Key == source.KeyCommunity {
+	switch source.OrDefault(s).Key {
+	case source.KeyCommunity:
 		return Mirror{Repository: "huanyuejue/steam-monitor", Ref: "main"}
+	case source.KeyBetterSteamTools:
+		return Mirror{Repository: "madoiscool/steam-monitor", ChannelIsRef: true}
 	}
 	return Mirror{Repository: "OpenSteam001/steam-monitor", ChannelIsRef: true}
 }

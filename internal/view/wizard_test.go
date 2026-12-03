@@ -486,7 +486,7 @@ func TestThePathStepScrollsToItsSourceChoices(t *testing.T) {
 	tt.SetSize(480, 300)
 	tt.Frame()
 
-	last, found := tt.Find("huanyuejue/OpenSteamTool")
+	last, found := tt.Find("Contrary-v2/SteamDaddy-Dll")
 	if !found {
 		t.Fatalf("texts %q, want the last source row", tt.Texts())
 	}
@@ -496,7 +496,7 @@ func TestThePathStepScrollsToItsSourceChoices(t *testing.T) {
 
 	tt.Move(240, 150)
 	tt.Scroll(240, 150, 0, 400)
-	last, found = tt.Find("huanyuejue/OpenSteamTool")
+	last, found = tt.Find("Contrary-v2/SteamDaddy-Dll")
 	if !found || last.W == 0 {
 		t.Fatalf("the last source row at %+v stays hidden after scrolling", last)
 	}

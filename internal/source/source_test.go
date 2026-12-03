@@ -7,7 +7,7 @@ import (
 	"opensteamtool-gui-mygo/internal/source"
 )
 
-func TestTheThreeBuiltinsLockOneLayoutEach(t *testing.T) {
+func TestTheBuiltinsLockOneLayoutEach(t *testing.T) {
 	tests := []struct {
 		key        string
 		repository string
@@ -15,6 +15,7 @@ func TestTheThreeBuiltinsLockOneLayoutEach(t *testing.T) {
 	}{
 		{source.KeyOfficial, "OpenSteam001/OpenSteamTool", source.LayoutOpenSteamTool},
 		{source.KeyCommunity, "huanyuejue/OpenSteamTool", source.LayoutOpenSteamTool},
+		{source.KeyBetterSteamTools, "madoiscool/BetterSteamTools", source.LayoutOpenSteamTool},
 		{source.KeySteamDaddy, "Contrary-v2/SteamDaddy-Dll", source.LayoutSteamDaddy},
 	}
 	builtins := source.Builtins()
@@ -53,6 +54,7 @@ func TestParseTakesBuiltinKeysAndAddresses(t *testing.T) {
 		{name: "official key", value: "official", key: source.KeyOfficial},
 		{name: "community key", value: "community", key: source.KeyCommunity},
 		{name: "steamdaddy key", value: "steamdaddy", key: source.KeySteamDaddy, layout: source.LayoutSteamDaddy},
+		{name: "bettersteamtools key", value: "bettersteamtools", key: source.KeyBetterSteamTools},
 		{name: "key in another case", value: "SteamDaddy", key: source.KeySteamDaddy, layout: source.LayoutSteamDaddy},
 		{name: "key with padding", value: " community ", key: source.KeyCommunity},
 		{name: "plain address", value: "https://github.com/someone/patch", key: "https://github.com/someone/patch", custom: true},
@@ -105,6 +107,7 @@ func TestACustomAddressMatchingABuiltinCollapsesToIt(t *testing.T) {
 		{"https://github.com/OpenSteam001/OpenSteamTool", source.KeyOfficial},
 		{"https://github.com/huanyuejue/OpenSteamTool/releases/latest", source.KeyCommunity},
 		{"https://github.com/huanyuejue/opensteamtool", source.KeyCommunity},
+		{"https://github.com/madoiscool/BetterSteamTools/releases", source.KeyBetterSteamTools},
 		{"https://github.com/Contrary-v2/SteamDaddy-Dll/releases", source.KeySteamDaddy},
 	}
 	for _, test := range tests {
@@ -245,6 +248,7 @@ func TestTheEntryIsOfferedWhereTheSourceAndLayoutAllowIt(t *testing.T) {
 	official := source.Source{Key: source.KeyOfficial, Repository: "OpenSteam001/OpenSteamTool", Layout: source.LayoutOpenSteamTool}
 	community := source.Community()
 	steamDaddy := source.Source{Key: source.KeySteamDaddy, Repository: "Contrary-v2/SteamDaddy-Dll", Layout: source.LayoutSteamDaddy}
+	betterSteamTools := source.Source{Key: source.KeyBetterSteamTools, Repository: "madoiscool/BetterSteamTools", Layout: source.LayoutOpenSteamTool}
 	custom := source.Source{Key: "https://github.com/someone/patch", Repository: "someone/patch", Layout: source.LayoutOpenSteamTool, Custom: true}
 	tests := []struct {
 		source source.Source
@@ -255,6 +259,8 @@ func TestTheEntryIsOfferedWhereTheSourceAndLayoutAllowIt(t *testing.T) {
 		{official, source.EntryEarly, source.EntryUnavailable},
 		{community, source.EntryDefault, source.EntrySelectable},
 		{community, source.EntryEarly, source.EntrySelectable},
+		{betterSteamTools, source.EntryDefault, source.EntrySelectable},
+		{betterSteamTools, source.EntryEarly, source.EntryUnavailable},
 		{steamDaddy, source.EntryDefault, source.EntrySelectable},
 		{steamDaddy, source.EntryEarly, source.EntryHidden},
 		{custom, source.EntryEarly, source.EntrySelectable},
@@ -276,6 +282,7 @@ func TestAnEntryTheSourceCannotTakeFallsBackToTheDefault(t *testing.T) {
 		want   source.Entry
 	}{
 		{official, source.EntryEarly, source.EntryDefault},
+		{source.Source{Key: source.KeyBetterSteamTools, Repository: "madoiscool/BetterSteamTools", Layout: source.LayoutOpenSteamTool}, source.EntryEarly, source.EntryDefault},
 		{steamDaddy, source.EntryEarly, source.EntryDefault},
 		{steamDaddy, source.EntryDefault, source.EntryDefault},
 		{source.Community(), source.EntryEarly, source.EntryEarly},

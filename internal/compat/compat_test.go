@@ -18,6 +18,24 @@ import (
 
 var signatureMirror = compat.ForSource(source.Community())
 
+func TestForSourcePicksTheSignatureMirror(t *testing.T) {
+	tests := []struct {
+		source source.Source
+		mirror compat.Mirror
+	}{
+		{source.Community(), compat.Mirror{Repository: "huanyuejue/steam-monitor", Ref: "main"}},
+		{source.Source{Key: source.KeyBetterSteamTools}, compat.Mirror{Repository: "madoiscool/steam-monitor", ChannelIsRef: true}},
+		{source.Source{Key: source.KeyOfficial}, compat.Mirror{Repository: "OpenSteam001/steam-monitor", ChannelIsRef: true}},
+		{source.Source{Key: "https://github.com/someone/patch", Custom: true}, compat.Mirror{Repository: "OpenSteam001/steam-monitor", ChannelIsRef: true}},
+		{source.Source{}, compat.Mirror{Repository: "huanyuejue/steam-monitor", Ref: "main"}},
+	}
+	for _, test := range tests {
+		if got := compat.ForSource(test.source); got != test.mirror {
+			t.Errorf("ForSource(%s) = %+v, want %+v", source.OrDefault(test.source).Key, got, test.mirror)
+		}
+	}
+}
+
 var signature = []byte("[0x1234]\nname = \"x\"\n")
 
 func newHost() *rt.Fake {

@@ -31,14 +31,17 @@ func sourceDialog(t *testing.T, saved source.Source) (*screen, *ui.Tester) {
 		},
 		SetEntry: func(source.Entry) {},
 	}
-	return s, ui.NewTester(s.settings, settingsTestWidth, settingsTestHeight)
+	return s, ui.NewTester(s.settings, settingsTestWidth, sourceDialogHeight)
 }
+
+const sourceDialogHeight = 880
 
 func TestThePatchSourceTabListsTheBuiltinsByRepository(t *testing.T) {
 	_, tt := sourceDialog(t, source.Community())
 	for _, want := range []string{
 		"OpenSteam001/OpenSteamTool",
 		"huanyuejue/OpenSteamTool",
+		"madoiscool/BetterSteamTools",
 		"Contrary-v2/SteamDaddy-Dll",
 		"自定义仓库",
 	} {
@@ -77,6 +80,7 @@ func TestASourceRowStatesItsRoleAndLayoutOnHover(t *testing.T) {
 	}{
 		{"OpenSteam001/OpenSteamTool", "官方源，OpenSteamTool 布局，长期未更新"},
 		{"huanyuejue/OpenSteamTool", "社区维护，OpenSteamTool 布局"},
+		{"madoiscool/BetterSteamTools", "社区维护，OpenSteamTool 布局"},
 		{"Contrary-v2/SteamDaddy-Dll", "社区维护，SteamDaddy 布局"},
 	} {
 		rest(want.label)
