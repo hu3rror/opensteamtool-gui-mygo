@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0] - 2026-12-03
+
+### Added
+
+- The patch source list offers **BetterSteamTools**, a community fork of OpenSteamTool. Its compatibility checks read the fork's own signature mirror, and its releases ship only the default injection entry.
+
+### Changed
+
+- The settings window packs its column groups slightly closer, so the longer source list still fits without scrolling.
 ## [0.8.0] - 2026-12-03
 
 ### Added
