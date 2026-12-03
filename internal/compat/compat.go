@@ -4,12 +4,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"opensteamtool-gui-mygo/internal/app"
 	"opensteamtool-gui-mygo/internal/rt"
+	"opensteamtool-gui-mygo/internal/source"
 )
 
 const Budget = 2500 * time.Millisecond
@@ -69,6 +72,46 @@ func (t Target) key() string {
 		return "steamclient_ipc"
 	}
 	return "steamclient_pattern"
+}
+
+type Mirror struct {
+	Repository   string
+	Ref          string
+	ChannelIsRef bool
+}
+
+func ForSource(s source.Source) Mirror {
+	if source.OrDefault(s).Key == source.KeyCommunity {
+		return Mirror{Repository: "huanyuejue/steam-monitor", Ref: "main"}
+	}
+	return Mirror{Repository: "OpenSteam001/steam-monitor", ChannelIsRef: true}
+}
+
+func (m Mirror) ref(target Target) string {
+	if m.ChannelIsRef {
+		return target.channel()
+	}
+	return m.Ref
+}
+
+func (m Mirror) path(target Target, sha string) string {
+	if m.ChannelIsRef {
+		return target.component() + "/" + sha + ".toml"
+	}
+	return target.channel() + "/" + target.component() + "/" + sha + ".toml"
+}
+
+func (m Mirror) urls(target Target, sha string) []string {
+	ref := m.ref(target)
+	path := m.path(target, sha)
+	return []string{
+		"https://raw.githubusercontent.com/" + m.Repository + "/" + ref + "/" + path,
+		"https://fast.jsdelivr.net/gh/" + m.Repository + "@" + ref + "/" + path,
+	}
+}
+
+func (m Mirror) verifiedKey(target Target) string {
+	return m.Repository + "/" + target.key()
 }
 
 func CoreFiles() []string {
@@ -131,7 +174,7 @@ func Category(err error) app.Result {
 	return app.NetworkFailed
 }
 
-func Probes(host Host, steamDir string, toolDir string, now func() time.Time) Report {
+func Probes(host Host, mirror Mirror, steamDir string, toolDir string, now func() time.Time) Report {
 	if now == nil {
 		now = time.Now
 	}
@@ -149,16 +192,16 @@ func Probes(host Host, steamDir string, toolDir string, now func() time.Time) Re
 	for _, target := range targets {
 		probe := Probe{Target: target, Sha: fingerprints[target.dll()]}
 		if probe.Sha != "" {
-			probe.Cached = host.IsFile(cachePath(steamDir, target, probe.Sha))
-			probe.Verified = verified[target.key()] == probe.Sha
-			probe.Verdict = ask(host, target, probe.Sha, deadline, now)
+			probe.Cached = cached(host, cachePath(steamDir, target, probe.Sha))
+			probe.Verified = verified[mirror.verifiedKey(target)] == probe.Sha
+			probe.Verdict = ask(host, mirror, target, probe.Sha, deadline, now)
 		}
 		report.Probes = append(report.Probes, probe)
 	}
 	return report
 }
 
-func Prewarm(host Host, steamDir string, toolDir string, probes []Probe) ([]Probe, error) {
+func Prewarm(host Host, mirror Mirror, steamDir string, toolDir string, probes []Probe) ([]Probe, error) {
 	verified := readVerified(host, toolDir)
 	done := make([]Probe, len(probes))
 	copy(done, probes)
@@ -171,14 +214,14 @@ func Prewarm(host Host, steamDir string, toolDir string, probes []Probe) ([]Prob
 		if err != nil || sha != probe.Sha {
 			continue
 		}
-		body, err := fetchBody(host, probe.Target, probe.Sha)
+		body, err := fetchBody(host, mirror, probe.Target, probe.Sha)
 		if err != nil {
 			return done, err
 		}
 		if err := writeCache(host, steamDir, probe.Target, probe.Sha, body); err != nil {
 			return done, err
 		}
-		verified[probe.Target.key()] = probe.Sha
+		verified[mirror.verifiedKey(probe.Target)] = probe.Sha
 		done[i].Cached = true
 		done[i].Verified = true
 		dirty = true
@@ -201,9 +244,9 @@ func fingerprint(host Host, path string) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func ask(host Host, target Target, sha string, deadline time.Time, now func() time.Time) Verdict {
+func ask(host Host, mirror Mirror, target Target, sha string, deadline time.Time, now func() time.Time) Verdict {
 	absent := false
-	for _, url := range urls(target, sha) {
+	for _, url := range mirror.urls(target, sha) {
 		left := deadline.Sub(now())
 		if left <= 0 {
 			break
@@ -225,8 +268,8 @@ func ask(host Host, target Target, sha string, deadline time.Time, now func() ti
 	return Unreachable
 }
 
-func fetchBody(host Host, target Target, sha string) ([]byte, error) {
-	for _, url := range urls(target, sha) {
+func fetchBody(host Host, mirror Mirror, target Target, sha string) ([]byte, error) {
+	for _, url := range mirror.urls(target, sha) {
 		response, err := host.Fetch(url, Budget)
 		if err != nil {
 			continue
@@ -238,12 +281,31 @@ func fetchBody(host Host, target Target, sha string) ([]byte, error) {
 	return nil, &Error{Failure: NetworkFailure, Err: errors.New("no mirror published the signature")}
 }
 
-func urls(target Target, sha string) []string {
-	path := target.channel() + "/" + target.component() + "/" + sha + ".toml"
-	return []string{
-		"https://raw.githubusercontent.com/OpenSteam001/steam-monitor/" + path,
-		"https://fast.jsdelivr.net/gh/OpenSteam001/steam-monitor@" + path,
+func cached(host Host, path string) bool {
+	data, err := host.ReadFile(path)
+	if err != nil {
+		return false
 	}
+	return signatureDocument(data)
+}
+
+func signatureDocument(data []byte) bool {
+	section, entry := false, false
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if len(line) > 2 && strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			section = true
+		}
+		if name, value, ok := strings.Cut(line, "="); ok && strings.TrimSpace(name) != "" && quotedValue(value) {
+			entry = true
+		}
+	}
+	return section && entry
+}
+
+func quotedValue(value string) bool {
+	value = strings.TrimSpace(value)
+	return len(value) >= 2 && strings.HasPrefix(value, `"`) && strings.Contains(value[1:], `"`)
 }
 
 func cachePath(steamDir string, target Target, sha string) string {
@@ -272,10 +334,8 @@ func readVerified(host Host, toolDir string) map[string]string {
 
 func writeVerified(host Host, toolDir string, entries map[string]string) error {
 	text := "[verified]\n"
-	for _, target := range targets {
-		if sha := entries[target.key()]; sha != "" {
-			text += target.key() + " = \"" + sha + "\"\n"
-		}
+	for _, name := range slices.Sorted(maps.Keys(entries)) {
+		text += name + " = \"" + entries[name] + "\"\n"
 	}
 	path := verifiedPath(toolDir)
 	if err := host.MkdirAll(filepath.Dir(path)); err != nil {
@@ -303,8 +363,9 @@ func writeCache(host Host, steamDir string, target Target, sha string, body []by
 }
 
 type Job struct {
-	Epoch int
-	Path  string
+	Epoch  int
+	Path   string
+	Mirror Mirror
 }
 
 type Snapshot struct {
@@ -318,6 +379,7 @@ type Snapshot struct {
 type Round struct {
 	epoch    int
 	path     string
+	mirror   Mirror
 	report   Report
 	answered bool
 
@@ -331,15 +393,16 @@ func NewRound() *Round {
 	return &Round{}
 }
 
-func (r *Round) Start(path string) Job {
+func (r *Round) Start(path string, mirror Mirror) Job {
 	r.path = path
+	r.mirror = mirror
 	r.epoch++
 	r.report = Report{}
 	r.answered = false
 	r.prewarming = false
 	r.ready = false
 	r.failure = app.NoResult
-	return Job{Epoch: r.epoch, Path: path}
+	return Job{Epoch: r.epoch, Path: path, Mirror: mirror}
 }
 
 func (r *Round) Accept(job Job, report Report) bool {
@@ -380,7 +443,7 @@ func (r *Round) BeginPrewarm(manual bool) (Job, []Probe, bool) {
 	r.manual = manual
 	r.ready = false
 	r.failure = app.NoResult
-	return Job{Epoch: r.epoch, Path: r.path}, probes, true
+	return Job{Epoch: r.epoch, Path: r.path, Mirror: r.mirror}, probes, true
 }
 
 func (r *Round) Prewarmed(job Job, err error, done []Probe) bool {

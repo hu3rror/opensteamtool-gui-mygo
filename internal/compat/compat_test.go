@@ -13,7 +13,12 @@ import (
 	"opensteamtool-gui-mygo/internal/app"
 	"opensteamtool-gui-mygo/internal/compat"
 	"opensteamtool-gui-mygo/internal/rt"
+	"opensteamtool-gui-mygo/internal/source"
 )
+
+var signatureMirror = compat.ForSource(source.Community())
+
+var signature = []byte("[0x1234]\nname = \"x\"\n")
 
 func newHost() *rt.Fake {
 	return &rt.Fake{Files: map[string]bool{}, Contents: map[string][]byte{}, Answers: map[string]rt.Answer{}}
@@ -29,11 +34,11 @@ func writeDLL(t *testing.T, host *rt.Fake, dir string, name string, content stri
 }
 
 func rawURL(channel string, component string, sha string) string {
-	return "https://raw.githubusercontent.com/OpenSteam001/steam-monitor/" + channel + "/" + component + "/" + sha + ".toml"
+	return "https://raw.githubusercontent.com/huanyuejue/steam-monitor/main/" + channel + "/" + component + "/" + sha + ".toml"
 }
 
 func mirrorURL(channel string, component string, sha string) string {
-	return "https://fast.jsdelivr.net/gh/OpenSteam001/steam-monitor@" + channel + "/" + component + "/" + sha + ".toml"
+	return "https://fast.jsdelivr.net/gh/huanyuejue/steam-monitor@main/" + channel + "/" + component + "/" + sha + ".toml"
 }
 
 func cacheFile(dir string, channel string, component string, sha string) string {
@@ -56,8 +61,8 @@ func steamWithCores(t *testing.T) (*rt.Fake, string, string, string) {
 func answered(t *testing.T, host *rt.Fake, steam string, tool string) *compat.Round {
 	t.Helper()
 	round := compat.NewRound()
-	job := round.Start(steam)
-	if !round.Accept(job, compat.Probes(host, steam, tool, nil)) {
+	job := round.Start(steam, signatureMirror)
+	if !round.Accept(job, compat.Probes(host, signatureMirror, steam, tool, nil)) {
 		t.Fatal("the round refused its own report")
 	}
 	return round
@@ -70,7 +75,7 @@ func TestAPublishedSignatureNeedsOneRequestAndIsNotCached(t *testing.T) {
 		{"pattern", "steamui", ui},
 		{"ipc", "steamclient", client},
 	} {
-		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: []byte("sig")}
+		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: signature}
 	}
 
 	round := answered(t, host, steam, t.TempDir())
@@ -118,7 +123,7 @@ func TestA404ReadsAsUnadaptedAndNotOffline(t *testing.T) {
 		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Status: 404}
 		path := cacheFile(steam, probe.channel, probe.component, probe.sha)
 		host.Files[path] = true
-		host.Contents[path] = []byte("sig")
+		host.Contents[path] = signature
 	}
 
 	round := answered(t, host, steam, tool)
@@ -141,7 +146,10 @@ func TestAVerifiedFingerprintCarriesTheAdaptationOffline(t *testing.T) {
 	host, steam, client, ui := steamWithCores(t)
 	tool := t.TempDir()
 	host.Files[verifiedFile(tool)] = true
-	host.Contents[verifiedFile(tool)] = []byte("[verified]\nsteamclient_pattern = \"" + client + "\"\nsteamui_pattern = \"" + ui + "\"\nsteamclient_ipc = \"" + client + "\"\n")
+	host.Contents[verifiedFile(tool)] = []byte("[verified]\n" +
+		`huanyuejue/steam-monitor/steamclient_pattern = "` + client + "\"\n" +
+		`huanyuejue/steam-monitor/steamui_pattern = "` + ui + "\"\n" +
+		`huanyuejue/steam-monitor/steamclient_ipc = "` + client + "\"\n")
 	host.Answers = nil
 
 	round := answered(t, host, steam, tool)
@@ -157,7 +165,7 @@ func TestAVerifiedFingerprintStopsMatchingWhenTheCoreChanges(t *testing.T) {
 	host, steam, old, _ := steamWithCores(t)
 	tool := t.TempDir()
 	host.Files[verifiedFile(tool)] = true
-	host.Contents[verifiedFile(tool)] = []byte("[verified]\nsteamclient_pattern = \"" + old + "\"\n")
+	host.Contents[verifiedFile(tool)] = []byte("[verified]\nhuanyuejue/steam-monitor/steamclient_pattern = \"" + old + "\"\n")
 	writeDLL(t, host, steam, "steamclient64.dll", "another client")
 	host.Answers = nil
 
@@ -194,8 +202,8 @@ func TestALateReportNeverOverwritesANewerRound(t *testing.T) {
 	_, steam, client, ui := steamWithCores(t)
 	old := t.TempDir()
 	round := compat.NewRound()
-	first := round.Start(old)
-	second := round.Start(steam)
+	first := round.Start(old, signatureMirror)
+	second := round.Start(steam, signatureMirror)
 
 	stale := compat.Report{Probes: []compat.Probe{
 		{Target: compat.SteamclientPattern, Sha: client, Verdict: compat.Published},
@@ -224,7 +232,7 @@ func TestAPrewarmCachesTheSignaturesAndRechecksWithoutTheNetwork(t *testing.T) {
 		{"pattern", "steamui", ui},
 		{"ipc", "steamclient", client},
 	} {
-		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: []byte("sig")}
+		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: signature}
 	}
 	round := answered(t, host, steam, tool)
 
@@ -238,7 +246,7 @@ func TestAPrewarmCachesTheSignaturesAndRechecksWithoutTheNetwork(t *testing.T) {
 	if snapshot := round.Snapshot(); !snapshot.Prewarming {
 		t.Fatal("the prewarm is not visible while it runs")
 	}
-	done, err := compat.Prewarm(host, steam, tool, probes)
+	done, err := compat.Prewarm(host, signatureMirror, steam, tool, probes)
 	if err != nil {
 		t.Fatalf("prewarm = %v", err)
 	}
@@ -264,7 +272,7 @@ func TestAPrewarmCachesTheSignaturesAndRechecksWithoutTheNetwork(t *testing.T) {
 		}
 	}
 	body := string(host.Contents[verifiedFile(tool)])
-	for _, want := range []string{"[verified]", `steamclient_pattern = "` + client, `steamui_pattern = "` + ui, `steamclient_ipc = "` + client} {
+	for _, want := range []string{"[verified]", `huanyuejue/steam-monitor/steamclient_pattern = "` + client, `huanyuejue/steam-monitor/steamui_pattern = "` + ui, `huanyuejue/steam-monitor/steamclient_ipc = "` + client} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("verified cache = %q, want %q", body, want)
 		}
@@ -279,7 +287,7 @@ func TestAPrewarmLeavesASignatureWrittenForAnotherFingerprint(t *testing.T) {
 		{"pattern", "steamui", ui},
 		{"ipc", "steamclient", client},
 	} {
-		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: []byte("sig")}
+		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: signature}
 	}
 	round := answered(t, host, steam, tool)
 	_, probes, ok := round.BeginPrewarm(true)
@@ -288,7 +296,7 @@ func TestAPrewarmLeavesASignatureWrittenForAnotherFingerprint(t *testing.T) {
 	}
 	writeDLL(t, host, steam, "steamclient64.dll", "a newer client")
 
-	if _, err := compat.Prewarm(host, steam, tool, probes); err != nil {
+	if _, err := compat.Prewarm(host, signatureMirror, steam, tool, probes); err != nil {
 		t.Fatalf("prewarm = %v", err)
 	}
 	if host.Files[cacheFile(steam, "pattern", "steamclient", client)] {
@@ -306,7 +314,7 @@ func TestAManualPrewarmFailureReportsItsCategory(t *testing.T) {
 		{"pattern", "steamui", ui},
 		{"ipc", "steamclient", client},
 	} {
-		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: []byte("sig")}
+		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: signature}
 	}
 	round := answered(t, host, steam, t.TempDir())
 	job, probes, ok := round.BeginPrewarm(true)
@@ -315,7 +323,7 @@ func TestAManualPrewarmFailureReportsItsCategory(t *testing.T) {
 	}
 	host.Answers = nil
 
-	if _, err := compat.Prewarm(host, steam, t.TempDir(), probes); err == nil {
+	if _, err := compat.Prewarm(host, signatureMirror, steam, t.TempDir(), probes); err == nil {
 		t.Fatal("a prewarm with no reachable mirror reported success")
 	}
 	if !round.Prewarmed(job, errors.New("unreachable"), nil) {
@@ -337,7 +345,7 @@ func TestAnAutomaticPrewarmFailureStaysSilent(t *testing.T) {
 		{"pattern", "steamui", ui},
 		{"ipc", "steamclient", client},
 	} {
-		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: []byte("sig")}
+		host.Answers[rawURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: signature}
 	}
 	round := answered(t, host, steam, t.TempDir())
 	job, _, ok := round.BeginPrewarm(false)
@@ -383,8 +391,8 @@ func TestTheRefreshSpendsOneBudgetAndThenReportsOffline(t *testing.T) {
 	clock.onFetch = func() { clock.at = clock.at.Add(compat.Budget) }
 
 	round := compat.NewRound()
-	job := round.Start(steam)
-	round.Accept(job, compat.Probes(clock, steam, t.TempDir(), func() time.Time { return clock.at }))
+	job := round.Start(steam, signatureMirror)
+	round.Accept(job, compat.Probes(clock, signatureMirror, steam, t.TempDir(), func() time.Time { return clock.at }))
 
 	if len(clock.timeout) != 1 {
 		t.Fatalf("requests = %d, want one before the budget ran out", len(clock.timeout))
@@ -402,7 +410,7 @@ func TestAnUnreadableCoreDllIsReportedAsALocalFailure(t *testing.T) {
 	client := filepath.Join(steam, "steamclient64.dll")
 	delete(host.Contents, client)
 
-	report := compat.Probes(host, steam, t.TempDir(), nil)
+	report := compat.Probes(host, signatureMirror, steam, t.TempDir(), nil)
 	if report.Err == nil {
 		t.Fatal("an unreadable core DLL came back without an error")
 	}
@@ -413,7 +421,7 @@ func TestAnUnreadableCoreDllIsReportedAsALocalFailure(t *testing.T) {
 		t.Errorf("fetched %q, want the steamui.dll probes to run anyway", host.Fetched)
 	}
 	round := compat.NewRound()
-	round.Accept(round.Start(steam), report)
+	round.Accept(round.Start(steam, signatureMirror), report)
 	if health := round.Snapshot().Health; health != app.HealthMissing {
 		t.Errorf("health = %v, want the missing core state", health)
 	}
@@ -429,12 +437,12 @@ func TestACachedSignatureCarriesAnUnreachableNetwork(t *testing.T) {
 	} {
 		path := cacheFile(steam, probe.channel, probe.component, probe.sha)
 		host.Files[path] = true
-		host.Contents[path] = []byte("sig")
+		host.Contents[path] = signature
 	}
 	host.Answers = nil
 
 	round := compat.NewRound()
-	round.Accept(round.Start(steam), compat.Probes(host, steam, tool, nil))
+	round.Accept(round.Start(steam, signatureMirror), compat.Probes(host, signatureMirror, steam, tool, nil))
 	if health := round.Snapshot().Health; health != app.HealthOfflineReady {
 		t.Fatalf("health = %v, want the cache carrying an unreachable network", health)
 	}
@@ -443,7 +451,7 @@ func TestACachedSignatureCarriesAnUnreachableNetwork(t *testing.T) {
 func TestEachCoreIsReadOncePerRound(t *testing.T) {
 	host, steam, _, _ := steamWithCores(t)
 
-	compat.Probes(host, steam, t.TempDir(), nil)
+	compat.Probes(host, signatureMirror, steam, t.TempDir(), nil)
 
 	reads := map[string]int{}
 	for _, path := range host.Reads {
@@ -454,5 +462,71 @@ func TestEachCoreIsReadOncePerRound(t *testing.T) {
 		if reads[path] != 1 {
 			t.Errorf("read %s %d times, want once", path, reads[path])
 		}
+	}
+}
+
+func TestOnlyASignatureDocumentCountsAsACache(t *testing.T) {
+	for _, probe := range []struct {
+		name   string
+		body   string
+		cached bool
+	}{
+		{name: "an empty file", body: ""},
+		{name: "a 404 body", body: "404: Not Found"},
+		{name: "an html error page", body: "<html><body>404</body></html>"},
+		{name: "a section without a key", body: "[0x1234]\n"},
+		{name: "a key without a section", body: "name = \"x\"\n"},
+		{name: "a truncated value", body: "[0x1234]\nname = \"x\n"},
+		{name: "a pattern", body: "[0x1234]\nname = \"x\"\n", cached: true},
+		{name: "a commented pattern", body: "[0x1234]\nname = \"x\"  # a note\n", cached: true},
+		{name: "an ipc file", body: "[IClientUser]\ninterface_id = \"x\"\n", cached: true},
+	} {
+		t.Run(probe.name, func(t *testing.T) {
+			host, steam, client, ui := steamWithCores(t)
+			for _, target := range []struct{ channel, component, sha string }{
+				{"pattern", "steamclient", client},
+				{"pattern", "steamui", ui},
+				{"ipc", "steamclient", client},
+			} {
+				path := cacheFile(steam, target.channel, target.component, target.sha)
+				host.Files[path] = true
+				host.Contents[path] = []byte(probe.body)
+			}
+			host.Answers = nil
+
+			round := answered(t, host, steam, t.TempDir())
+			want := app.HealthNetworkUnavailable
+			if probe.cached {
+				want = app.HealthOfflineReady
+			}
+			if health := round.Snapshot().Health; health != want {
+				t.Fatalf("health = %v, want %v", health, want)
+			}
+		})
+	}
+}
+
+func TestAnUnscopedVerificationEntryIsIgnored(t *testing.T) {
+	host, steam, client, ui := steamWithCores(t)
+	tool := t.TempDir()
+	host.Files[verifiedFile(tool)] = true
+	host.Contents[verifiedFile(tool)] = []byte("[verified]\n" +
+		`steamclient_pattern = "` + client + "\"\n" +
+		`steamui_pattern = "` + ui + "\"\n" +
+		`steamclient_ipc = "` + client + "\"\n")
+	for _, probe := range []struct{ channel, component, sha string }{
+		{"pattern", "steamclient", client},
+		{"pattern", "steamui", ui},
+		{"ipc", "steamclient", client},
+	} {
+		path := cacheFile(steam, probe.channel, probe.component, probe.sha)
+		host.Files[path] = true
+		host.Contents[path] = signature
+	}
+	host.Answers = nil
+
+	round := answered(t, host, steam, tool)
+	if health := round.Snapshot().Health; health != app.HealthOfflineReady {
+		t.Fatalf("health = %v, want the old unscoped entry to count for nothing", health)
 	}
 }

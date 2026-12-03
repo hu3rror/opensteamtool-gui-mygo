@@ -130,7 +130,7 @@ const (
 	cachingSignatures        key = "正在缓存…"
 	cacheReady               key = "缓存已就绪"
 	cacheFailed              key = "缓存预热失败：%s"
-	compatTipUpdated         key = "Steam 已更新，尚无适配签名"
+	compatTipUpdated         key = "上游签名尚未覆盖此版本"
 	compatTipCached          key = "特征码与 IPC 已缓存，可离线运行"
 	compatTipAdapted         key = "上游已适配，可缓存离线"
 	compatTipMissing         key = "未找到 steamclient64.dll 或 steamui.dll"
@@ -281,7 +281,7 @@ var copyTable = map[key]string{
 	cachingSignatures:        "Caching...",
 	cacheReady:               "Cache is ready",
 	cacheFailed:              "Caching failed: %s",
-	compatTipUpdated:         "Steam updated. No adaptation yet.",
+	compatTipUpdated:         "The upstream signatures do not cover this build yet.",
 	compatTipCached:          "The signature and IPC are in the cache. The component works offline.",
 	compatTipAdapted:         "Upstream adapted. You can cache it for offline use.",
 	compatTipMissing:         "steamclient64.dll or steamui.dll is missing.",

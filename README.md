@@ -86,7 +86,7 @@ The app keeps its configuration and caches in the folder that holds the executab
 |---|---|
 | `config.json` | Your settings: Steam path, language, theme, patch source, injection entry, last deployment |
 | `patches/<source>/` | The cached patch of that source, one version at a time |
-| `cache/verified.toml` | Component fingerprints that passed verification |
+| `cache/verified.toml` | Component fingerprints that passed verification, per signature repository |
 | `userdata/<source>/` | Optional files you changed by hand, restored on the next deploy |
 
 The updater keeps its preferences and the version you skipped in `updater.json` in the user data directory, next to the window state: they survive an update, which replaces only the files the app ships.
