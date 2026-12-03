@@ -147,7 +147,7 @@ func TestMainDerivesOneStateAndAtMostOneExplanation(t *testing.T) {
 		{
 			name:  "download busy keeps the file fact",
 			facts: app.Facts{SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true, Busy: app.BusyDownloadPatch},
-			texts: append([]string{"已应用", "Steam 未运行", "应用补丁并启动 Steam", "检查补丁更新", "正在下载补丁…", "设置"}, removal...),
+			texts: append([]string{"已应用", "Steam 未运行", "应用补丁并启动 Steam", "检查补丁更新", "正在下载补丁…", "补丁下载进度", "设置"}, removal...),
 		},
 		{
 			name:  "a failed apply outranks the file fact",
@@ -205,6 +205,18 @@ func TestMainDerivesOneStateAndAtMostOneExplanation(t *testing.T) {
 				t.Errorf("texts %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+func TestTheDownloadBarCarriesHowFarItHasCome(t *testing.T) {
+	tt := shown(t, app.Facts{SteamPathValid: true, PatchDownloaded: true, Busy: app.BusyDownloadPatch, DownloadProgress: 0.4})
+
+	bar, ok := tt.AccessByRole(ui.RoleProgress, "补丁下载进度")
+	if !ok {
+		t.Fatalf("the download bar is missing: %q", tt.Texts())
+	}
+	if bar.Now < 0.39 || bar.Now > 0.41 {
+		t.Errorf("the download bar reads %v, want 0.4", bar.Now)
 	}
 }
 

@@ -293,17 +293,20 @@ func sourceChoices(c *ui.Context, v app.View, st *State) {
 func downloadShape(c *ui.Context, v app.View) {
 	t := c.Theme()
 	w := v.Wizard
-	outsideCard(c, 0, func() {
-		switch w.Download {
-		case app.WizardNotDownloaded:
-			breeze.Text(c, text(v.Lang, patchNotDownloaded))
-		case app.WizardDownloaded:
-			breeze.Text(c, text(v.Lang, wizardDownloaded))
-		case app.WizardDownloading:
-			breeze.Text(c, text(v.Lang, wizardDownloading))
-		case app.WizardDownloadFailed:
-			breeze.Text(c, WizardDownloadFailure(v.Lang, w.Failure)).Role(ui.RoleStatus).TextColor(t.Warning)
-		}
+	breeze.Card(c, func() {
+		ui.Column(c).Padding(t.Space(4)).Gap(t.Space(3)).Children(func() {
+			switch w.Download {
+			case app.WizardNotDownloaded:
+				breeze.Text(c, text(v.Lang, patchNotDownloaded))
+			case app.WizardDownloaded:
+				breeze.Text(c, text(v.Lang, wizardDownloaded))
+			case app.WizardDownloading:
+				breeze.Text(c, text(v.Lang, wizardDownloading))
+				breeze.Progress(c, v.DownloadProgress).FillWidth().Label(text(v.Lang, downloadProgress))
+			case app.WizardDownloadFailed:
+				breeze.Text(c, WizardDownloadFailure(v.Lang, w.Failure)).Role(ui.RoleStatus).TextColor(t.Warning)
+			}
+		})
 	})
 }
 
@@ -546,9 +549,6 @@ func updateSlot(c *ui.Context, v app.View, a Actions) {
 	if v.UpdateInFlight == app.BusyCheckUpdate {
 		progress = checking
 	}
-	if v.UpdateInFlight == app.BusyDownloadPatch {
-		progress = downloadingPatch
-	}
 	patchBusy := v.Status.Busy != app.Idle || v.UpdateInFlight != app.Idle
 	ui.Row(c).Gap(t.Space(4)).Wrap().Children(func() {
 		if breeze.Button(c, text(v.Lang, checkUpdate)).Disabled(patchBusy).Clicked() {
@@ -566,6 +566,13 @@ func updateSlot(c *ui.Context, v app.View, a Actions) {
 				a.Download()
 			}
 		}
+	})
+	if v.UpdateInFlight != app.BusyDownloadPatch {
+		return
+	}
+	ui.Column(c).FillWidth().Gap(t.Space(1)).Children(func() {
+		breeze.Text(c, text(v.Lang, downloadingPatch)).Role(ui.RoleStatus)
+		breeze.Progress(c, v.DownloadProgress).FillWidth().Label(text(v.Lang, downloadProgress))
 	})
 }
 

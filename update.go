@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"log"
+	"math"
 
 	"opensteamtool-gui-mygo/internal/app"
 	"opensteamtool-gui-mygo/internal/patch"
@@ -83,8 +84,32 @@ func (s *session) downloadPatch() bool {
 	if !s.take(app.BusyDownloadPatch) {
 		return false
 	}
+	s.resetProgress()
 	go s.runDownload()
 	return true
+}
+
+func (s *session) resetProgress() {
+	s.mu.Lock()
+	s.facts.DownloadProgress = 0
+	s.progress = 0
+	s.mu.Unlock()
+}
+
+func (s *session) reportProgress(fraction float64) {
+	fraction = math.Round(fraction*100) / 100
+	s.mu.Lock()
+	same := s.progress == fraction
+	s.progress = fraction
+	s.mu.Unlock()
+	if same {
+		return
+	}
+	s.onUI(func() {
+		s.mu.Lock()
+		s.facts.DownloadProgress = fraction
+		s.mu.Unlock()
+	})
 }
 
 func extractFailure(err error) app.Result {
@@ -94,8 +119,17 @@ func extractFailure(err error) app.Result {
 	return app.LocalIOFailed
 }
 
-func (s *session) fetchPackage(src source.Source, entry source.Entry, asset patch.Asset, version string) app.Result {
-	archive, err := s.host.Get(asset.URL)
+func (s *session) fetchPackage(src source.Source, entry source.Entry, asset patch.Asset, version string, report func(float64)) app.Result {
+	archive, err := s.host.Download(asset.URL, func(received, total int64) {
+		if report == nil {
+			return
+		}
+		if total <= 0 {
+			report(-1)
+			return
+		}
+		report(float64(received) / float64(total))
+	})
 	if err != nil {
 		log.Printf("fetch the patch package: %v", err)
 		return app.NetworkFailed
@@ -118,7 +152,7 @@ func (s *session) runDownload() {
 	s.mu.Unlock()
 	cfg := s.config()
 	src := source.OrDefault(cfg.Source)
-	if failure := s.fetchPackage(src, source.Effective(src, cfg.Entry), chosen.asset, chosen.version); failure != app.NoResult {
+	if failure := s.fetchPackage(src, source.Effective(src, cfg.Entry), chosen.asset, chosen.version, s.reportProgress); failure != app.NoResult {
 		s.onUI(func() { s.done(failure) })
 		return
 	}

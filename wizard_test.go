@@ -110,6 +110,43 @@ func TestTheWizardDownloadFillsTheCacheFromItsOwnStep(t *testing.T) {
 	}
 }
 
+func TestTheWizardDownloadReportsHowFarItHasCome(t *testing.T) {
+	archive := zipped(t, map[string]string{
+		"OpenSteamTool.dll": "payload",
+		"xinput1_4.dll":     "loader",
+		"dwmapi.dll":        "entry",
+	})
+	var s *session
+	reported := make(chan float64, 2)
+	host := &rt.Fake{
+		Responses: map[string][]byte{
+			communityURL():                           releaseBody("v1.2.0", "https://example.test/patch-release.zip"),
+			"https://example.test/patch-release.zip": archive,
+		},
+		OnDownload: func(url string, report func(received, total int64)) {
+			for _, at := range []int64{250, 1000} {
+				report(at, 1000)
+				reported <- s.factsWithoutGate().DownloadProgress
+			}
+		},
+	}
+	s = wizardSession(t, host, config.Config{})
+	s.setWizardStep(app.WizardDownload)
+
+	runWizardDownload(t, s)
+
+	for _, want := range []float64{0.25, 1} {
+		select {
+		case got := <-reported:
+			if got != want {
+				t.Errorf("the bar read %v, want %v", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the wizard download stopped reporting before %v", want)
+		}
+	}
+}
+
 func TestTheWizardDownloadFailureStaysInTheStep(t *testing.T) {
 	s := wizardSession(t, &rt.Fake{}, config.Config{})
 	s.setWizardStep(app.WizardDownload)

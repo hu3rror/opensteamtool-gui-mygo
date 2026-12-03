@@ -86,7 +86,11 @@ var httpClient = &http.Client{
 	},
 }
 
-func (OS) Get(url string) ([]byte, error) {
+func (o OS) Get(url string) ([]byte, error) {
+	return o.Download(url, nil)
+}
+
+func (OS) Download(url string, report func(received, total int64)) ([]byte, error) {
 	response, err := httpClient.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("get %s: %w", url, err)
@@ -95,11 +99,26 @@ func (OS) Get(url string) ([]byte, error) {
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("get %s: %s", url, response.Status)
 	}
-	body, err := io.ReadAll(response.Body)
-	if err != nil {
-		return nil, fmt.Errorf("get %s: %w", url, err)
+	total := max(response.ContentLength, 0)
+	body := make([]byte, 0, total)
+	chunk := make([]byte, 32<<10)
+	var received int64
+	for {
+		n, readErr := response.Body.Read(chunk)
+		if n > 0 {
+			body = append(body, chunk[:n]...)
+			received += int64(n)
+			if report != nil {
+				report(received, total)
+			}
+		}
+		if errors.Is(readErr, io.EOF) {
+			return body, nil
+		}
+		if readErr != nil {
+			return nil, fmt.Errorf("get %s: %w", url, readErr)
+		}
 	}
-	return body, nil
 }
 
 func (OS) Fetch(url string, timeout time.Duration) (Response, error) {
@@ -243,6 +262,19 @@ func (f *Fake) Get(url string) ([]byte, error) {
 	body, ok := f.Responses[url]
 	if !ok {
 		return nil, fmt.Errorf("get %s: the fake has no response", url)
+	}
+	return body, nil
+}
+
+func (f *Fake) Download(url string, report func(received, total int64)) ([]byte, error) {
+	body, err := f.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	if f.OnDownload != nil {
+		f.OnDownload(url, report)
+	} else if report != nil {
+		report(int64(len(body)), int64(len(body)))
 	}
 	return body, nil
 }

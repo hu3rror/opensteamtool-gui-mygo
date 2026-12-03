@@ -28,11 +28,12 @@ type session struct {
 	uiState view.State
 	actions view.Actions
 
-	mu     sync.Mutex
-	facts  app.Facts
-	cfg    config.Config
-	gate   app.Gate
-	online online
+	mu       sync.Mutex
+	facts    app.Facts
+	cfg      config.Config
+	gate     app.Gate
+	online   online
+	progress float64
 
 	compat      *compat.Round
 	compatStamp string

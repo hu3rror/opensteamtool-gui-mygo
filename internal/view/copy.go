@@ -104,6 +104,7 @@ const (
 	downloadNewVersion       key = "下载并解压新版本"
 	checking                 key = "检查中…"
 	downloadingPatch         key = "正在下载补丁…"
+	downloadProgress         key = "补丁下载进度"
 	upToDate                 key = "补丁已是最新"
 	newPatch                 key = "发现新补丁"
 	checkFailed              key = "检查失败"
@@ -255,6 +256,7 @@ var copyTable = map[key]string{
 	downloadNewVersion:       "Download and extract the new version",
 	checking:                 "Checking…",
 	downloadingPatch:         "Downloading the patch…",
+	downloadProgress:         "Patch download progress",
 	upToDate:                 "Patch is up to date",
 	newPatch:                 "New patch found",
 	checkFailed:              "Check failed",

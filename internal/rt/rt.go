@@ -40,6 +40,7 @@ type Runtime interface {
 	OpenPath(path string) error
 	OpenURL(url string) error
 	Get(url string) ([]byte, error)
+	Download(url string, report func(received, total int64)) ([]byte, error)
 	Fetch(url string, timeout time.Duration) (Response, error)
 }
 
@@ -72,6 +73,7 @@ type Fake struct {
 	Answers    map[string]Answer
 	Fetched    []string
 	OnFetch    func(url string)
+	OnDownload func(url string, report func(received, total int64))
 
 	Reads   []string
 	Mkdirs  []string

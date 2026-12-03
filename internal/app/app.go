@@ -241,6 +241,7 @@ type Facts struct {
 	UpdateAvailable    string
 	AutomaticChecks    bool
 	AutomaticDownloads bool
+	DownloadProgress   float64
 	SnapshotBuild      string
 	ClientBuild        string
 	Health             Health
@@ -269,6 +270,7 @@ type View struct {
 	DownloadOffered    bool
 	PrimaryDisabled    bool
 	UpdateInFlight     Busy
+	DownloadProgress   float64
 	AppVersion         string
 	UpdateAvailable    string
 	AutomaticChecks    bool
@@ -317,6 +319,7 @@ func Derive(f Facts) View {
 	}
 	if f.Busy == BusyCheckUpdate || f.Busy == BusyDownloadPatch {
 		v.UpdateInFlight = f.Busy
+		v.DownloadProgress = f.DownloadProgress
 	}
 	if f.Busy == Idle {
 		v.Explanation = explanationOf(f)

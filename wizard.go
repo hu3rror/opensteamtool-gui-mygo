@@ -200,6 +200,7 @@ func (s *session) startWizardDownload() bool {
 	if !s.take(app.BusyDownloadPatch) {
 		return false
 	}
+	s.resetProgress()
 	s.setWizardDownload(app.WizardDownloading, app.NoResult)
 	go s.runWizardDownload()
 	return true
@@ -230,7 +231,7 @@ func (s *session) runWizardDownload() {
 		fail(checkFailure(err))
 		return
 	}
-	if failure := s.fetchPackage(src, source.Effective(src, cfg.Entry), asset, release.Version); failure != app.NoResult {
+	if failure := s.fetchPackage(src, source.Effective(src, cfg.Entry), asset, release.Version, s.reportProgress); failure != app.NoResult {
 		fail(failure)
 		return
 	}

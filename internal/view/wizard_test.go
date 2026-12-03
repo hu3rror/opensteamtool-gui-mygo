@@ -328,7 +328,7 @@ func TestTheWizardDownloadStepTakesItsShapeFromTheLocalFiles(t *testing.T) {
 		{
 			name:    "downloading",
 			shape:   app.WizardDownloading,
-			texts:   []string{"正在下载并解压补丁…"},
+			texts:   []string{"正在下载并解压补丁…", "补丁下载进度"},
 			buttons: []string{"跳过"},
 			absent:  []string{"完成", "重试", "下载并解压"},
 		},
@@ -365,6 +365,21 @@ func TestTheWizardDownloadStepTakesItsShapeFromTheLocalFiles(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestTheWizardDownloadStepShowsHowFarItHasCome(t *testing.T) {
+	facts := openWizard(app.Facts{Busy: app.BusyDownloadPatch, DownloadProgress: 0.4})
+	facts.Wizard.Step = app.WizardDownload
+	facts.Wizard.Download = app.WizardDownloading
+	_, tt := wizardScreen(t, facts, view.Actions{})
+
+	bar, ok := tt.AccessByRole(ui.RoleProgress, "补丁下载进度")
+	if !ok {
+		t.Fatalf("the wizard download bar is missing: %q", tt.Texts())
+	}
+	if bar.Now < 0.39 || bar.Now > 0.41 {
+		t.Errorf("the wizard download bar reads %v, want 0.4", bar.Now)
 	}
 }
 
