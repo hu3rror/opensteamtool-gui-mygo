@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.1] - 2026-12-04
+
+### Fixed
+
+- **Fully compatible (cached)** means the cached signature file is the one the selected patch source's mirror publishes. Before, a file cached for another source satisfied the check and the prewarm skipped it, so a BetterSteamTools patch could warn at startup that `YldLoadDepotManifest` was not found while the screen reported full compatibility. A file from another mirror is now fetched again from the selected source.
+- The client build number is read from `steam_client_win64.manifest`, falling back to `steam_client_win32.manifest`. Before, a client without the 32-bit manifest showed no build.
 ## [0.9.0] - 2026-12-03
 
 ### Added
