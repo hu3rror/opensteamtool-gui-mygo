@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.2] - 2026-12-04
+
+### Fixed
+
+- **Fully compatible (cached)** holds only while the cached signature file is still the one the selected patch source publishes. 0.9.1 kept a record per source but not the bytes it stored, and two sources publish different documents for one Steam fingerprint, so a source switch could keep the old verdict while the cache held the other source's document; the patch then warned at startup that `YldLoadDepotManifest` was not found.
+- Applying the patch rewrites the signature cache for the selected source before Steam starts. Before, Steam could start while the cache still held the document fetched for the source used earlier.
 ## [0.9.1] - 2026-12-04
 
 ### Fixed
