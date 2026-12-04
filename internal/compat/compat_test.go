@@ -165,22 +165,52 @@ func TestOnlyAFullyUnreachableChainReportsOffline(t *testing.T) {
 	}
 }
 
-func TestAVerifiedFingerprintCarriesTheAdaptationOffline(t *testing.T) {
+func proof(t *testing.T, sha string, body []byte) string {
+	t.Helper()
+	sum := sha256.Sum256(body)
+	return sha + ":" + hex.EncodeToString(sum[:])
+}
+
+func TestARecordedFingerprintWithoutTheFileProvesNothing(t *testing.T) {
 	host, steam, client, ui := steamWithCores(t)
 	tool := t.TempDir()
 	host.Files[verifiedFile(tool)] = true
 	host.Contents[verifiedFile(tool)] = []byte("[verified]\n" +
-		`huanyuejue/steam-monitor/steamclient_pattern = "` + client + "\"\n" +
-		`huanyuejue/steam-monitor/steamui_pattern = "` + ui + "\"\n" +
-		`huanyuejue/steam-monitor/steamclient_ipc = "` + client + "\"\n")
+		`huanyuejue/steam-monitor/steamclient_pattern = "` + proof(t, client, signature) + "\"\n" +
+		`huanyuejue/steam-monitor/steamui_pattern = "` + proof(t, ui, signature) + "\"\n" +
+		`huanyuejue/steam-monitor/steamclient_ipc = "` + proof(t, client, signature) + "\"\n")
 	host.Answers = nil
 
 	round := answered(t, host, steam, tool)
-	if health := round.Snapshot().Health; health != app.HealthAdaptedNotCached {
-		t.Fatalf("health = %v, want the recorded adaptation without a cache", health)
+	if health := round.Snapshot().Health; health != app.HealthNetworkUnavailable {
+		t.Fatalf("health = %v, want a record without its file to count for nothing", health)
 	}
 	if fetched := host.Fetched; fetched == nil {
 		t.Fatal("the probes did not reach the network")
+	}
+}
+
+func TestAVerifiedRecordCarriesTheDocumentItWasWrittenFor(t *testing.T) {
+	host, steam, client, ui := steamWithCores(t)
+	tool := t.TempDir()
+	for _, path := range []string{
+		cacheFile(steam, "pattern", "steamclient", client),
+		cacheFile(steam, "pattern", "steamui", ui),
+		cacheFile(steam, "ipc", "steamclient", client),
+	} {
+		host.Files[path] = true
+		host.Contents[path] = signature
+	}
+	host.Files[verifiedFile(tool)] = true
+	host.Contents[verifiedFile(tool)] = []byte("[verified]\n" +
+		`huanyuejue/steam-monitor/steamclient_pattern = "` + proof(t, client, signature) + "\"\n" +
+		`huanyuejue/steam-monitor/steamui_pattern = "` + proof(t, ui, signature) + "\"\n" +
+		`huanyuejue/steam-monitor/steamclient_ipc = "` + proof(t, client, signature) + "\"\n")
+	host.Answers = nil
+
+	round := answered(t, host, steam, tool)
+	if health := round.Snapshot().Health; health != app.HealthCompatibleCached {
+		t.Fatalf("health = %v, want the record to carry the document it was written for", health)
 	}
 }
 
@@ -626,5 +656,66 @@ func TestAPrewarmReplacesACacheWrittenForAnotherSource(t *testing.T) {
 		if !strings.Contains(body, "this sources pattern") {
 			t.Fatalf("cache %s = %q, want the body of this source", probe.component, body)
 		}
+	}
+}
+
+func TestEnsureStoresTheDocumentOfTheSelectedSource(t *testing.T) {
+	host, steam, client, ui := steamWithCores(t)
+	tool := t.TempDir()
+	foreign := []byte("[0x1234]\nname = \"the other sources pattern\"\n")
+	for _, target := range []struct{ channel, component, sha string }{
+		{"pattern", "steamclient", client},
+		{"pattern", "steamui", ui},
+		{"ipc", "steamclient", client},
+	} {
+		path := cacheFile(steam, target.channel, target.component, target.sha)
+		host.Files[path] = true
+		host.Contents[path] = foreign
+		host.Answers[betterSteamToolsURL(target.channel, target.component, target.sha)] = rt.Answer{Body: signature}
+	}
+
+	if err := compat.Ensure(host, betterSteamToolsMirror, steam, tool); err != nil {
+		t.Fatalf("ensure = %v", err)
+	}
+	for _, target := range []struct{ channel, component, sha string }{
+		{"pattern", "steamclient", client},
+		{"pattern", "steamui", ui},
+		{"ipc", "steamclient", client},
+	} {
+		body := string(host.Contents[cacheFile(steam, target.channel, target.component, target.sha)])
+		if body != string(signature) {
+			t.Fatalf("cache %s = %q, want the document of the selected source", target.component, body)
+		}
+	}
+	host.Answers = nil
+	round := answeredWith(t, host, steam, tool, betterSteamToolsMirror)
+	if health := round.Snapshot().Health; health != app.HealthCompatibleCached {
+		t.Fatalf("health = %v, want the stored document counted as cached offline", health)
+	}
+}
+
+func TestEnsureLeavesADocumentThatIsAlreadyStored(t *testing.T) {
+	host, steam, client, ui := steamWithCores(t)
+	tool := t.TempDir()
+	records := "[verified]\n"
+	for _, target := range []struct{ channel, component, sha, key string }{
+		{"pattern", "steamclient", client, "steamclient_pattern"},
+		{"pattern", "steamui", ui, "steamui_pattern"},
+		{"ipc", "steamclient", client, "steamclient_ipc"},
+	} {
+		path := cacheFile(steam, target.channel, target.component, target.sha)
+		host.Files[path] = true
+		host.Contents[path] = signature
+		records += "madoiscool/steam-monitor/" + target.key + ` = "` + proof(t, target.sha, signature) + "\"\n"
+	}
+	host.Files[verifiedFile(tool)] = true
+	host.Contents[verifiedFile(tool)] = []byte(records)
+	host.Answers = nil
+
+	if err := compat.Ensure(host, betterSteamToolsMirror, steam, tool); err != nil {
+		t.Fatalf("ensure = %v", err)
+	}
+	if fetched := host.Fetched; fetched != nil {
+		t.Fatalf("fetched %q, want a document already stored to be left alone", fetched)
 	}
 }

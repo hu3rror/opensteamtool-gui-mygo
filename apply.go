@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"opensteamtool-gui-mygo/internal/app"
+	"opensteamtool-gui-mygo/internal/compat"
 	"opensteamtool-gui-mygo/internal/config"
 	"opensteamtool-gui-mygo/internal/deploy"
 	"opensteamtool-gui-mygo/internal/patch"
@@ -70,6 +71,9 @@ func (s *session) runApply(remove string) {
 		return
 	}
 	build := patch.ClientBuild(root)
+	if err := compat.Ensure(s.host, compat.ForSource(src), root, s.dir); err != nil {
+		log.Printf("store the signatures of %s before Steam starts: %v", src.Key, err)
+	}
 	s.advance(app.BusyStartSteam)
 	if err := s.client.Start(root); err != nil {
 		log.Printf("start Steam for the patch: %v", err)
@@ -77,6 +81,7 @@ func (s *session) runApply(remove string) {
 		return
 	}
 	s.recordApply(src, build)
+	s.forgetCompat()
 }
 
 func (s *session) recordApply(src source.Source, build string) {

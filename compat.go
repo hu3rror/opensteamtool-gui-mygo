@@ -41,6 +41,12 @@ func compatStamp(host rt.Runtime, steamDir string, mirror compat.Mirror) string 
 	return strings.Join(parts, "\x00")
 }
 
+func (s *session) forgetCompat() {
+	s.mu.Lock()
+	s.compatStamp = ""
+	s.mu.Unlock()
+}
+
 func (s *session) runCompat(job compat.Job) {
 	report := compat.Probes(s.host, job.Mirror, job.Path, s.dir, s.now)
 	s.onUI(func() {

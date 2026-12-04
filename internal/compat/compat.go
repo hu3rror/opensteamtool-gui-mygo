@@ -145,6 +145,7 @@ type Probe struct {
 	Sha      string
 	Verdict  Verdict
 	Cached   bool
+	Proof    string
 	Verified bool
 }
 
@@ -195,8 +196,9 @@ func Probes(host Host, mirror Mirror, steamDir string, toolDir string, now func(
 	for _, target := range targets {
 		probe := Probe{Target: target, Sha: fingerprints[target.dll()]}
 		if probe.Sha != "" {
-			probe.Cached = cached(host, cachePath(steamDir, target, probe.Sha))
-			probe.Verified = verified[mirror.verifiedKey(target)] == probe.Sha
+			path := cachePath(steamDir, target, probe.Sha)
+			probe.Cached, probe.Proof = cacheProof(host, path)
+			probe.Verified = probe.Cached && verified[mirror.verifiedKey(target)] == proofOf(probe.Sha, probe.Proof)
 			probe.Verdict = ask(host, mirror, target, probe.Sha, deadline, now)
 		}
 		report.Probes = append(report.Probes, probe)
@@ -217,15 +219,12 @@ func Prewarm(host Host, mirror Mirror, steamDir string, toolDir string, probes [
 		if err != nil || sha != probe.Sha {
 			continue
 		}
-		body, err := fetchBody(host, mirror, probe.Target, probe.Sha)
+		proof, err := cache(host, mirror, steamDir, probe.Target, probe.Sha, verified)
 		if err != nil {
 			return done, err
 		}
-		if err := writeCache(host, steamDir, probe.Target, probe.Sha, body); err != nil {
-			return done, err
-		}
-		verified[mirror.verifiedKey(probe.Target)] = probe.Sha
 		done[i].Cached = true
+		done[i].Proof = proof
 		done[i].Verified = true
 		dirty = true
 	}
@@ -243,8 +242,7 @@ func fingerprint(host Host, path string) (string, error) {
 		}
 		return "", &Error{Failure: LocalFailure, Err: err}
 	}
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:]), nil
+	return digest(data), nil
 }
 
 func ask(host Host, mirror Mirror, target Target, sha string, deadline time.Time, now func() time.Time) Verdict {
@@ -284,12 +282,72 @@ func fetchBody(host Host, mirror Mirror, target Target, sha string) ([]byte, err
 	return nil, &Error{Failure: NetworkFailure, Err: errors.New("no mirror published the signature")}
 }
 
-func cached(host Host, path string) bool {
+func cache(host Host, mirror Mirror, steamDir string, target Target, sha string, valid map[string]string) (string, error) {
+	body, err := fetchBody(host, mirror, target, sha)
+	if err != nil {
+		return "", err
+	}
+	if err := writeCache(host, steamDir, target, sha, body); err != nil {
+		return "", err
+	}
+	proof := digest(body)
+	valid[mirror.verifiedKey(target)] = proofOf(sha, proof)
+	return proof, nil
+}
+
+// Ensure makes <Steam>/opensteamtool hold this mirror's documents for the build at
+// rest, so the payload reads them on its next start. Mirrors publish different
+// documents for one fingerprint, and the payload keys its cache by fingerprint
+// alone, so what is on disk has to be rewritten when the source changes.
+func Ensure(host Host, mirror Mirror, steamDir string, toolDir string) error {
+	valid := readVerified(host, toolDir)
+	stored := false
+	var first error
+	for _, target := range targets {
+		sha, err := fingerprint(host, filepath.Join(steamDir, target.dll()))
+		if err != nil {
+			if first == nil {
+				first = err
+			}
+			continue
+		}
+		cached, proof := cacheProof(host, cachePath(steamDir, target, sha))
+		if sha == "" || (cached && valid[mirror.verifiedKey(target)] == proofOf(sha, proof)) {
+			continue
+		}
+		if _, err := cache(host, mirror, steamDir, target, sha, valid); err != nil {
+			if first == nil {
+				first = err
+			}
+			continue
+		}
+		stored = true
+	}
+	if stored {
+		if err := writeVerified(host, toolDir, valid); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+func cacheProof(host Host, path string) (bool, string) {
 	data, err := host.ReadFile(path)
 	if err != nil {
-		return false
+		return false, ""
 	}
-	return signatureDocument(data)
+	return signatureDocument(data), digest(data)
+}
+
+func digest(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+func proofOf(sha string, proof string) string {
+	if proof == "" {
+		return ""
+	}
+	return sha + ":" + proof
 }
 
 func signatureDocument(data []byte) bool {
@@ -315,13 +373,13 @@ func cachePath(steamDir string, target Target, sha string) string {
 	return filepath.Join(steamDir, "opensteamtool", target.channel(), target.component(), sha+".toml")
 }
 
-func verifiedPath(toolDir string) string {
+func VerifiedPath(toolDir string) string {
 	return filepath.Join(toolDir, "cache", "verified.toml")
 }
 
 func readVerified(host Host, toolDir string) map[string]string {
 	entries := map[string]string{}
-	data, err := host.ReadFile(verifiedPath(toolDir))
+	data, err := host.ReadFile(VerifiedPath(toolDir))
 	if err != nil {
 		return entries
 	}
@@ -340,7 +398,7 @@ func writeVerified(host Host, toolDir string, entries map[string]string) error {
 	for _, name := range slices.Sorted(maps.Keys(entries)) {
 		text += name + " = \"" + entries[name] + "\"\n"
 	}
-	path := verifiedPath(toolDir)
+	path := VerifiedPath(toolDir)
 	if err := host.MkdirAll(filepath.Dir(path)); err != nil {
 		return &Error{Failure: LocalFailure, Err: err}
 	}
