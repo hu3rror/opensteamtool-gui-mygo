@@ -78,9 +78,14 @@ func steamWithCores(t *testing.T) (*rt.Fake, string, string, string) {
 
 func answered(t *testing.T, host *rt.Fake, steam string, tool string) *compat.Round {
 	t.Helper()
+	return answeredWith(t, host, steam, tool, signatureMirror)
+}
+
+func answeredWith(t *testing.T, host *rt.Fake, steam string, tool string, mirror compat.Mirror) *compat.Round {
+	t.Helper()
 	round := compat.NewRound()
-	job := round.Start(steam, signatureMirror)
-	if !round.Accept(job, compat.Probes(host, signatureMirror, steam, tool, nil)) {
+	job := round.Start(steam, mirror)
+	if !round.Accept(job, compat.Probes(host, mirror, steam, tool, nil)) {
 		t.Fatal("the round refused its own report")
 	}
 	return round
@@ -546,5 +551,80 @@ func TestAnUnscopedVerificationEntryIsIgnored(t *testing.T) {
 	round := answered(t, host, steam, tool)
 	if health := round.Snapshot().Health; health != app.HealthOfflineReady {
 		t.Fatalf("health = %v, want the old unscoped entry to count for nothing", health)
+	}
+}
+
+var betterSteamToolsMirror = compat.ForSource(source.Source{Key: source.KeyBetterSteamTools})
+
+func betterSteamToolsURL(channel string, component string, sha string) string {
+	return "https://raw.githubusercontent.com/madoiscool/steam-monitor/" + channel + "/" + component + "/" + sha + ".toml"
+}
+
+func TestACacheWrittenForAnotherSourceIsNotThisSourcesSignature(t *testing.T) {
+	host, steam, client, ui := steamWithCores(t)
+	tool := t.TempDir()
+	host.Files[verifiedFile(tool)] = true
+	host.Contents[verifiedFile(tool)] = []byte("[verified]\n" +
+		`huanyuejue/steam-monitor/steamclient_pattern = "` + client + "\"\n" +
+		`huanyuejue/steam-monitor/steamui_pattern = "` + ui + "\"\n" +
+		`huanyuejue/steam-monitor/steamclient_ipc = "` + client + "\"\n")
+	for _, probe := range []struct{ channel, component, sha string }{
+		{"pattern", "steamclient", client},
+		{"pattern", "steamui", ui},
+		{"ipc", "steamclient", client},
+	} {
+		path := cacheFile(steam, probe.channel, probe.component, probe.sha)
+		host.Files[path] = true
+		host.Contents[path] = []byte("[0x1234]\nname = \"the other sources pattern\"\n")
+		host.Answers[betterSteamToolsURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: []byte("[0x5678]\nname = \"this sources pattern\"\n")}
+	}
+
+	round := answeredWith(t, host, steam, tool, betterSteamToolsMirror)
+	if health := round.Snapshot().Health; health != app.HealthAdaptedNotCached {
+		t.Fatalf("health = %v, want the adaptation of this source, not the cache of another", health)
+	}
+	if _, _, ok := round.BeginPrewarm(false); !ok {
+		t.Fatal("a cache written for another source offered no prewarm")
+	}
+}
+
+func TestAPrewarmReplacesACacheWrittenForAnotherSource(t *testing.T) {
+	host, steam, client, ui := steamWithCores(t)
+	tool := t.TempDir()
+	for _, probe := range []struct{ channel, component, sha string }{
+		{"pattern", "steamclient", client},
+		{"pattern", "steamui", ui},
+		{"ipc", "steamclient", client},
+	} {
+		path := cacheFile(steam, probe.channel, probe.component, probe.sha)
+		host.Files[path] = true
+		host.Contents[path] = []byte("[0x1234]\nname = \"the other sources pattern\"\n")
+		host.Answers[betterSteamToolsURL(probe.channel, probe.component, probe.sha)] = rt.Answer{Body: []byte("[0x5678]\nname = \"this sources pattern\"\n")}
+	}
+	round := answeredWith(t, host, steam, tool, betterSteamToolsMirror)
+	job, probes, ok := round.BeginPrewarm(false)
+	if !ok {
+		t.Fatal("a cache written for another source offered no prewarm")
+	}
+
+	done, err := compat.Prewarm(host, betterSteamToolsMirror, steam, tool, probes)
+	if err != nil {
+		t.Fatalf("prewarm = %v", err)
+	}
+	if !round.Prewarmed(job, nil, done) {
+		t.Fatal("the prewarm result was dropped")
+	}
+	if health := round.Snapshot().Health; health != app.HealthCompatibleCached {
+		t.Fatalf("health = %v, want the cache of this source", health)
+	}
+	for _, probe := range []struct{ channel, component, sha string }{
+		{"pattern", "steamclient", client},
+		{"pattern", "steamui", ui},
+		{"ipc", "steamclient", client},
+	} {
+		body := string(host.Contents[cacheFile(steam, probe.channel, probe.component, probe.sha)])
+		if !strings.Contains(body, "this sources pattern") {
+			t.Fatalf("cache %s = %q, want the body of this source", probe.component, body)
+		}
 	}
 }

@@ -210,7 +210,7 @@ func Prewarm(host Host, mirror Mirror, steamDir string, toolDir string, probes [
 	copy(done, probes)
 	dirty := false
 	for i, probe := range done {
-		if probe.Sha == "" || probe.Cached || probe.Verdict == Absent {
+		if settled(probe) {
 			continue
 		}
 		sha, err := fingerprint(host, filepath.Join(steamDir, probe.Target.dll()))
@@ -434,7 +434,7 @@ func (r *Round) BeginPrewarm(manual bool) (Job, []Probe, bool) {
 	}
 	probes := []Probe{}
 	for _, probe := range r.report.Probes {
-		if probe.Sha == "" || probe.Cached || probe.Verdict == Absent {
+		if settled(probe) {
 			continue
 		}
 		probes = append(probes, probe)
@@ -489,6 +489,10 @@ func healthOf(report Report) app.Health {
 	return worst
 }
 
+func settled(probe Probe) bool {
+	return probe.Sha == "" || (probe.Cached && probe.Verified) || probe.Verdict == Absent
+}
+
 func probeHealth(probe Probe) app.Health {
 	upstream := probe.Verdict == Published || probe.Verified
 	switch {
@@ -496,9 +500,9 @@ func probeHealth(probe Probe) app.Health {
 		return app.HealthMissing
 	case probe.Verdict == Absent:
 		return app.HealthNotAdapted
-	case probe.Cached && upstream:
+	case probe.Cached && probe.Verified:
 		return app.HealthCompatibleCached
-	case !probe.Cached && upstream:
+	case upstream:
 		return app.HealthAdaptedNotCached
 	case probe.Cached:
 		return app.HealthOfflineReady
