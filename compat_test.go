@@ -213,7 +213,7 @@ func writeClientBuild(t *testing.T, steamDir string, build string) {
 		t.Fatal(err)
 	}
 	manifest := "{\n\t\"version\"\t\"" + build + "\"\n}\n"
-	if err := os.WriteFile(filepath.Join(steamDir, "package", "steam_client_win32.manifest"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(steamDir, "package", "steam_client_win64.manifest"), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -283,7 +283,7 @@ func TestATickThatChangesNothingStartsNoRound(t *testing.T) {
 
 func TestACoreLibraryChangeStartsANewRoundWithoutTheManifest(t *testing.T) {
 	host, root, s := settledSession(t)
-	if _, err := os.Stat(filepath.Join(root, "package", "steam_client_win32.manifest")); err == nil {
+	if _, err := os.Stat(filepath.Join(root, "package", "steam_client_win64.manifest")); err == nil {
 		t.Error("the test left a client manifest behind")
 	}
 	fetched := len(host.Fetched)

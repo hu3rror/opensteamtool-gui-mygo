@@ -928,7 +928,7 @@ func patchedSteam(t *testing.T, running bool) (*rt.Fake, *session, string) {
 
 func TestApplyingThePatchDeploysLaunchesAndSnapshots(t *testing.T) {
 	host, s, root := patchedSteam(t, true)
-	manifest := filepath.Join(root, "package", "steam_client_win32.manifest")
+	manifest := filepath.Join(root, "package", "steam_client_win64.manifest")
 	if err := os.MkdirAll(filepath.Dir(manifest), 0o755); err != nil {
 		t.Fatal(err)
 	}

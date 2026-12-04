@@ -140,13 +140,14 @@ func Load(dir string, layout source.Layout, entry source.Entry) ([]File, error) 
 var clientBuild = regexp.MustCompile(`(?m)^\s*"version"\s+"([^"]*)"`)
 
 func ClientBuild(steamDir string) string {
-	data, err := os.ReadFile(filepath.Join(steamDir, "package", "steam_client_win32.manifest"))
-	if err != nil {
-		return ""
+	for _, name := range []string{"steam_client_win64.manifest", "steam_client_win32.manifest"} {
+		data, err := os.ReadFile(filepath.Join(steamDir, "package", name))
+		if err != nil {
+			continue
+		}
+		if found := clientBuild.FindSubmatch(data); found != nil {
+			return string(found[1])
+		}
 	}
-	found := clientBuild.FindSubmatch(data)
-	if found == nil {
-		return ""
-	}
-	return string(found[1])
+	return ""
 }

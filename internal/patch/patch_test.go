@@ -380,20 +380,24 @@ func TestTheClientBuildNumberComesFromTheSteamManifest(t *testing.T) {
 	if got := patch.ClientBuild(steam); got != "" {
 		t.Errorf("a Steam directory without the manifest reads %q, want nothing", got)
 	}
+	manifest := func(build string) string {
+		return "\"AppState\"\n{\n\t\"appid\"\t\t\"228980\"\n\t\"Universe\"\t\t\"1\"\n\t\"version\"\t\t\"" + build + "\"\n}\n"
+	}
 	if err := os.MkdirAll(filepath.Join(steam, "package"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `"AppState"
-{
-	"appid"		"228980"
-	"Universe"		"1"
-	"version"		"1769731672"
-}
-`
-	if err := os.WriteFile(filepath.Join(steam, "package", "steam_client_win32.manifest"), []byte(manifest), 0o644); err != nil {
-		t.Fatal(err)
+	writeManifest := func(name string, build string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(steam, "package", name), []byte(manifest(build)), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
+	writeManifest("steam_client_win32.manifest", "1769731672")
 	if got := patch.ClientBuild(steam); got != "1769731672" {
-		t.Errorf("build %q, want the manifest version", got)
+		t.Errorf("a Steam directory with only the win32 manifest reads %q, want its version", got)
+	}
+	writeManifest("steam_client_win64.manifest", "1794536281")
+	if got := patch.ClientBuild(steam); got != "1794536281" {
+		t.Errorf("build %q, want the win64 manifest to win over the stale win32 one", got)
 	}
 }
