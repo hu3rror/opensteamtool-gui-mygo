@@ -70,7 +70,6 @@ func (s *session) syncCompat() {
 	s.facts.Health = snapshot.Health
 	s.facts.Components = snapshot.Components
 	s.facts.Prewarming = snapshot.Prewarming
-	s.facts.PrecacheReady = snapshot.Ready
 	s.facts.PrecacheFailure = snapshot.Failure
 	if snapshot.Failure != app.NoResult {
 		s.facts.Result = snapshot.Failure

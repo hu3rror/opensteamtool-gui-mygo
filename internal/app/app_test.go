@@ -206,7 +206,6 @@ func TestTheHealthAndComponentsReachTheScreen(t *testing.T) {
 		Health:          app.HealthOfflineReady,
 		Components:      components,
 		Prewarming:      true,
-		PrecacheReady:   true,
 		PrecacheFailure: app.NetworkFailed,
 	})
 	if view.Health != app.HealthOfflineReady {
@@ -215,8 +214,8 @@ func TestTheHealthAndComponentsReachTheScreen(t *testing.T) {
 	if !slices.Equal(view.Components, components) {
 		t.Errorf("components = %v, want %v", view.Components, components)
 	}
-	if !view.Prewarming || !view.PrecacheReady || view.PrecacheFailure != app.NetworkFailed {
-		t.Errorf("prewarm = %v/%v/%v, want it running, ready and failed over the network", view.Prewarming, view.PrecacheReady, view.PrecacheFailure)
+	if !view.Prewarming || view.PrecacheFailure != app.NetworkFailed {
+		t.Errorf("prewarm = %v/%v, want it running and failed over the network", view.Prewarming, view.PrecacheFailure)
 	}
 }
 

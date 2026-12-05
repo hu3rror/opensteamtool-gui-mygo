@@ -433,7 +433,6 @@ type Snapshot struct {
 	Health     app.Health
 	Components []app.Component
 	Prewarming bool
-	Ready      bool
 	Failure    app.Result
 }
 
@@ -446,7 +445,6 @@ type Round struct {
 
 	prewarming bool
 	manual     bool
-	ready      bool
 	failure    app.Result
 }
 
@@ -461,7 +459,6 @@ func (r *Round) Start(path string, mirror Mirror) Job {
 	r.report = Report{}
 	r.answered = false
 	r.prewarming = false
-	r.ready = false
 	r.failure = app.NoResult
 	return Job{Epoch: r.epoch, Path: path, Mirror: mirror}
 }
@@ -477,7 +474,7 @@ func (r *Round) Accept(job Job, report Report) bool {
 }
 
 func (r *Round) Snapshot() Snapshot {
-	snapshot := Snapshot{Health: app.HealthChecking, Prewarming: r.prewarming, Ready: r.ready, Failure: r.failure}
+	snapshot := Snapshot{Health: app.HealthChecking, Prewarming: r.prewarming, Failure: r.failure}
 	if !r.answered {
 		return snapshot
 	}
@@ -502,7 +499,6 @@ func (r *Round) BeginPrewarm(manual bool) (Job, []Probe, bool) {
 	}
 	r.prewarming = true
 	r.manual = manual
-	r.ready = false
 	r.failure = app.NoResult
 	return Job{Epoch: r.epoch, Path: r.path, Mirror: r.mirror}, probes, true
 }
@@ -512,7 +508,6 @@ func (r *Round) Prewarmed(job Job, err error, done []Probe) bool {
 		return false
 	}
 	r.prewarming = false
-	r.ready = err == nil
 	r.failure = app.NoResult
 	if err != nil && r.manual {
 		r.failure = Category(err)

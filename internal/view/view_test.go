@@ -880,35 +880,38 @@ func TestTheCompatibilitySectionShowsTheHealthAndTheComponents(t *testing.T) {
 	}
 }
 
-func TestThePrewarmRunsFromTheBadgeAndFromTheDetails(t *testing.T) {
+func TestThePrewarmRunsFromTheCompatibilityCard(t *testing.T) {
 	s, tt := settingsWindow(t, app.Facts{})
 	s.facts = app.Facts{Locale: "zh-CN", SteamPathValid: true, SteamCfg: true, Health: app.HealthAdaptedNotCached}
 	ran := 0
 	s.actions.Prewarm = func() { ran++ }
 	tt.Frame()
+	if n := strings.Count(strings.Join(tt.Texts(), "\n"), "预热离线缓存"); n != 1 {
+		t.Errorf("the prewarm label appears %d times, want once", n)
+	}
 	if err := tt.Click("预热离线缓存"); err != nil {
 		t.Fatalf("click the prewarm button: %v", err)
+	}
+	if ran != 1 {
+		t.Errorf("the prewarm ran %d times, want once", ran)
 	}
 	if err := tt.Click("详细信息"); err != nil {
 		t.Fatalf("expand the details: %v", err)
 	}
 	tt.Advance(500 * time.Millisecond)
-	if err := tt.Click("一键缓存签名"); err != nil {
-		t.Fatalf("click the cache action: %v", err)
-	}
-	if ran != 2 {
-		t.Errorf("the prewarm ran %d times, want the badge row and the details action", ran)
+	if ran != 1 {
+		t.Errorf("the prewarm ran %d times after expanding the details, want once", ran)
 	}
 }
 
-func TestTheCompatibilitySectionShowsThePrewarmState(t *testing.T) {
+func TestTheCompatibilitySectionShowsItsState(t *testing.T) {
 	tests := []struct {
 		name  string
 		facts app.Facts
 		text  string
 	}{
 		{name: "running", facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthAdaptedNotCached, Prewarming: true}, text: "正在缓存…"},
-		{name: "ready", facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthCompatibleCached, PrecacheReady: true}, text: "缓存已就绪"},
+		{name: "compatible", facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthCompatibleCached}, text: "完全兼容（已缓存）"},
 		{name: "failed", facts: app.Facts{Locale: "zh-CN", SteamPathValid: true, Health: app.HealthAdaptedNotCached, PrecacheFailure: app.NetworkFailed}, text: "缓存预热失败：网络请求失败"},
 	}
 	for _, test := range tests {
@@ -921,7 +924,7 @@ func TestTheCompatibilitySectionShowsThePrewarmState(t *testing.T) {
 	}
 }
 
-func TestTheDetailsOfferTheCacheForAnUncachedComponent(t *testing.T) {
+func TestTheCompatibilityCardOffersTheCacheForAnUncachedComponent(t *testing.T) {
 	s, tt := settingsWindow(t, app.Facts{})
 	s.facts = app.Facts{
 		Locale:         "zh-CN",
@@ -935,17 +938,11 @@ func TestTheDetailsOfferTheCacheForAnUncachedComponent(t *testing.T) {
 	ran := 0
 	s.actions.Prewarm = func() { ran++ }
 	tt.Frame()
-	if err := tt.Click("详细信息"); err != nil {
-		t.Fatalf("expand the details: %v", err)
-	}
-	tt.Advance(500 * time.Millisecond)
-	tt.Scroll(240, 560, 0, 200)
-	tt.Frame()
-	if err := tt.Click("一键缓存签名"); err != nil {
+	if err := tt.Click("预热离线缓存"); err != nil {
 		t.Fatalf("click the cache action: %v", err)
 	}
 	if ran != 1 {
-		t.Errorf("the prewarm ran %d times, want the details action", ran)
+		t.Errorf("the prewarm ran %d times, want the card action", ran)
 	}
 }
 

@@ -247,7 +247,6 @@ type Facts struct {
 	Health             Health
 	Components         []Component
 	Prewarming         bool
-	PrecacheReady      bool
 	PrecacheFailure    Result
 	Busy               Busy
 	Result             Result
@@ -281,7 +280,6 @@ type View struct {
 	Health             Health
 	Components         []Component
 	Prewarming         bool
-	PrecacheReady      bool
 	PrecacheFailure    Result
 	Risk               bool
 }
@@ -303,7 +301,6 @@ func Derive(f Facts) View {
 		Health:             f.Health,
 		Components:         f.Components,
 		Prewarming:         f.Prewarming,
-		PrecacheReady:      f.PrecacheReady,
 		PrecacheFailure:    f.PrecacheFailure,
 		Risk:               riskOf(f),
 		AppVersion:         f.AppVersion,

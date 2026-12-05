@@ -130,9 +130,7 @@ const (
 	compatDown               key = "网络不可用"
 	prewarmOffline           key = "预热离线缓存"
 	compatDetails            key = "详细信息"
-	cacheSignatures          key = "一键缓存签名"
-	cachingSignatures        key = "正在缓存…"
-	cacheReady               key = "缓存已就绪"
+	prewarmRunning           key = "正在缓存…"
 	cacheFailed              key = "缓存预热失败：%s"
 	compatTipUpdated         key = "上游签名尚未覆盖此版本"
 	compatTipCached          key = "特征码与 IPC 已缓存，可离线运行"
@@ -285,9 +283,7 @@ var copyTable = map[key]string{
 	compatDown:               "Network unavailable",
 	prewarmOffline:           "Cache for offline use",
 	compatDetails:            "Details",
-	cacheSignatures:          "Cache signatures",
-	cachingSignatures:        "Caching...",
-	cacheReady:               "Cache is ready",
+	prewarmRunning:           "Caching...",
 	cacheFailed:              "Caching failed: %s",
 	compatTipUpdated:         "The upstream signatures do not cover this build yet.",
 	compatTipCached:          "The signature and IPC are in the cache. The component works offline.",

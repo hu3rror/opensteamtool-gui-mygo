@@ -179,8 +179,8 @@ func TestAManualPrewarmFailureNamesItsCategory(t *testing.T) {
 	waitFor(t, "the reported failure", func() bool {
 		return s.factsWithoutGate().PrecacheFailure == app.NetworkFailed
 	})
-	if snapshot := s.snapshot(); snapshot.Prewarming || snapshot.PrecacheReady {
-		t.Errorf("snapshot = %+v, want the attempt finished and not ready", snapshot)
+	if snapshot := s.snapshot(); snapshot.Prewarming {
+		t.Errorf("snapshot = %+v, want the attempt finished", snapshot)
 	}
 	if result := s.factsWithoutGate().Result; result != app.NetworkFailed {
 		t.Errorf("status bar = %v, want the failure the user asked for", result)
@@ -360,8 +360,8 @@ func TestA404BodyInTheCacheIsNotASignature(t *testing.T) {
 	waitFor(t, "the not adapted conclusion", func() bool {
 		return s.factsWithoutGate().Health == app.HealthNotAdapted
 	})
-	if snapshot := s.snapshot(); snapshot.Prewarming || snapshot.PrecacheReady {
-		t.Errorf("snapshot = %+v, want no cache counted and no prewarm started", snapshot)
+	if snapshot := s.snapshot(); snapshot.Prewarming {
+		t.Errorf("snapshot = %+v, want no prewarm started", snapshot)
 	}
 }
 

@@ -380,7 +380,7 @@ func compatibilitySection(c *ui.Context, v app.View, st *State, a Actions) {
 	breeze.Card(c, func() {
 		compatHead(c, v, a)
 		breeze.ExpanderRow(c, text(v.Lang, compatDetails), "", &st.CompatDetails, func() {
-			compatibilityDetails(c, v, a)
+			compatibilityDetails(c, v)
 		})
 	})
 }
@@ -401,11 +401,8 @@ func compatHead(c *ui.Context, v app.View, a Actions) {
 				}
 			})
 		}
-		switch {
-		case v.Prewarming:
-			breeze.Text(c, text(v.Lang, cachingSignatures)).Role(ui.RoleStatus)
-		case v.PrecacheReady:
-			breeze.Text(c, text(v.Lang, cacheReady)).Role(ui.RoleStatus)
+		if v.Prewarming {
+			breeze.Text(c, text(v.Lang, prewarmRunning)).Role(ui.RoleStatus)
 		}
 		if v.PrecacheFailure != app.NoResult {
 			breeze.Text(c, CacheFailure(v.Lang, v.PrecacheFailure)).TextColor(t.Danger)
@@ -428,7 +425,7 @@ func prewarmOffered(v app.View) bool {
 	return false
 }
 
-func compatibilityDetails(c *ui.Context, v app.View, a Actions) {
+func compatibilityDetails(c *ui.Context, v app.View) {
 	t := c.Theme()
 	ui.Column(c).Gap(t.Space(2)).Children(func() {
 		for _, component := range v.Components {
@@ -440,13 +437,6 @@ func compatibilityDetails(c *ui.Context, v app.View, a Actions) {
 				})
 				if component.Fingerprint != "" {
 					breeze.Text(c, component.Fingerprint).TextColor(t.TextMuted)
-				}
-			})
-		}
-		if prewarmOffered(v) {
-			ui.Row(c).Children(func() {
-				if breeze.Button(c, text(v.Lang, cacheSignatures)).Clicked() {
-					a.Prewarm()
 				}
 			})
 		}

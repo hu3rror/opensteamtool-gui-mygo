@@ -386,8 +386,8 @@ func TestAManualPrewarmFailureReportsItsCategory(t *testing.T) {
 	if snapshot.Failure != app.NetworkFailed {
 		t.Fatalf("failure = %v, want the network category", snapshot.Failure)
 	}
-	if snapshot.Prewarming || snapshot.Ready {
-		t.Fatalf("snapshot = %+v, want the prewarm finished and not ready", snapshot)
+	if snapshot.Prewarming {
+		t.Fatalf("snapshot = %+v, want the prewarm finished", snapshot)
 	}
 }
 
@@ -410,7 +410,7 @@ func TestAnAutomaticPrewarmFailureStaysSilent(t *testing.T) {
 		t.Fatal("the prewarm result was dropped")
 	}
 	snapshot := round.Snapshot()
-	if snapshot.Failure != app.NoResult || snapshot.Ready {
+	if snapshot.Failure != app.NoResult {
 		t.Fatalf("snapshot = %+v, want a silent failure with no state change", snapshot)
 	}
 	if snapshot.Health != app.HealthAdaptedNotCached {
