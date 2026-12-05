@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0] - 2026-12-05
+
+### Added
+
+- The About group offers **App folders**: **Program folder** opens the directory that holds the program, and **User data folder** opens the per-user data directory. The settings window now sizes by its content and grows to 864 DIPs, so the extra row still fits.
+
+### Fixed
+
+- **Fully compatible (cached)** no longer carries a **Cache is ready** line beneath it, which said the same thing in the same column. The line recorded an action rather than a state: a cold start with the cache already in place cleared it and ran no prewarm, so the same state showed it sometimes and not others.
+- The compatibility card's details lose a second **Cache for offline use** button. It shared its condition with the button above, so the two always appeared together and named one action twice.
+- The patch source rows and the **Default** / **Early isolation** pair no longer fall into separate cards. The radio group's own gap no longer spaces rows that already touch.
+
 ## [0.9.2] - 2026-12-04
 
 ### Fixed
