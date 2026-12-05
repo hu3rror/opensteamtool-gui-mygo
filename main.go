@@ -31,7 +31,7 @@ const (
 
 const (
 	settingsWidth     = 1120
-	settingsHeight    = 800
+	settingsHeight    = 864
 	settingsMinHeight = 640
 )
 
@@ -126,11 +126,12 @@ func main() {
 		s.showSettings = func() {
 			if settings == nil {
 				settings = mygo.NewWindow(mygo.WindowOptions{
-					Title:    view.SettingsTitle(s.resolvedLanguage()),
-					Width:    settingsWidth,
-					Height:   settingsHeight,
-					StateKey: "settings",
-					Content:  ui.View(s.settingsView),
+					Title:          view.SettingsTitle(s.resolvedLanguage()),
+					Width:          settingsWidth,
+					Height:         settingsHeight,
+					UseContentSize: true,
+					StateKey:       "settings",
+					Content:        ui.View(s.settingsView),
 				})
 				settings.OnReadyToShow(func() {
 					bounds := settings.ContentBounds()

@@ -60,6 +60,8 @@ type Actions struct {
 	SetAutomaticDownloads func(bool)
 	OpenProject           func()
 	OpenDownload          func()
+	OpenProgram           func()
+	OpenUserData          func()
 	WizardNext            func()
 	WizardBack            func()
 	WizardRerun           func()
@@ -652,6 +654,16 @@ func aboutPage(c *ui.Context, v app.View, a Actions) {
 				if breeze.Button(c, text(v.Lang, projectPage)).Clicked() {
 					a.OpenProject()
 				}
+			})
+			breeze.ActionRow(c, text(v.Lang, foldersRow), "", func() {
+				ui.Row(c).Gap(t.Space(2)).Children(func() {
+					if breeze.Button(c, text(v.Lang, programFolder)).Clicked() {
+						a.OpenProgram()
+					}
+					if breeze.Button(c, text(v.Lang, userDataFolder)).Clicked() {
+						a.OpenUserData()
+					}
+				})
 			})
 			breeze.ActionRow(c, text(v.Lang, runWizard), text(v.Lang, runWizardHint), func() {
 				if breeze.Button(c, text(v.Lang, runWizard)).Clicked() {

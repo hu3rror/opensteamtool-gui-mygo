@@ -162,6 +162,14 @@ func (OS) OpenPath(path string) error {
 	return nil
 }
 
+func (OS) UserDataDir() (string, error) {
+	dir, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		return "", fmt.Errorf("find the user data directory: %w", err)
+	}
+	return dir, nil
+}
+
 func (f Fake) IsDir(path string) bool { return f.Dirs[path] }
 
 func (f Fake) IsReadableDir(path string) bool { return f.Dirs[path] && !f.Unreadable[path] }
@@ -179,6 +187,8 @@ func (f *Fake) OpenURL(url string) error {
 	f.OpenedURLs = append(f.OpenedURLs, url)
 	return f.OpenURLError
 }
+
+func (f *Fake) UserDataDir() (string, error) { return f.UserData, f.UserDataError }
 
 func (f Fake) IsFile(path string) bool { return f.Files[path] }
 

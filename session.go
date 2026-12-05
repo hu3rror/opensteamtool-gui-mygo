@@ -136,6 +136,8 @@ func newSession(host rt.Runtime, sleep func(time.Duration), locale string, cfg c
 		SetAutomaticDownloads: s.setAutomaticDownloads,
 		OpenProject:           func() { s.openURL(projectURL) },
 		OpenDownload:          func() { s.openURL(releasesURL) },
+		OpenProgram:           s.openProgramFolder,
+		OpenUserData:          s.openUserDataFolder,
 		WizardNext:            s.wizardNext,
 		WizardBack:            s.wizardBack,
 		WizardRerun:           s.rerunWizard,

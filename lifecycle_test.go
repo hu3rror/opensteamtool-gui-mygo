@@ -361,6 +361,54 @@ func TestTheLuaFolderIsLeftAloneWithoutAValidSteamPath(t *testing.T) {
 	}
 }
 
+func TestTheProgramFolderOpensTheDirectoryHoldingTheProgram(t *testing.T) {
+	host := &rt.Fake{}
+	s := newTestSession(t, host, t.TempDir())
+
+	s.openProgramFolder()
+
+	if len(host.Opens) != 1 || host.Opens[0] != s.dir {
+		t.Fatalf("opens = %q, want [%q]", host.Opens, s.dir)
+	}
+}
+
+func TestTheUserDataFolderOpensTheRuntimeDirectory(t *testing.T) {
+	data := t.TempDir()
+	host := &rt.Fake{UserData: data}
+	s := newTestSession(t, host, t.TempDir())
+
+	s.openUserDataFolder()
+
+	if len(host.Opens) != 1 || host.Opens[0] != data {
+		t.Fatalf("opens = %q, want [%q]", host.Opens, data)
+	}
+}
+
+func TestAFailingFolderOpenReportsALocalFileFailure(t *testing.T) {
+	host := &rt.Fake{OpenError: errors.New("no handler")}
+	s := newTestSession(t, host, t.TempDir())
+
+	s.openProgramFolder()
+
+	if s.facts.Result != app.LocalIOFailed {
+		t.Fatalf("result = %v, want %v", s.facts.Result, app.LocalIOFailed)
+	}
+}
+
+func TestAnUnknownUserDataFolderReportsALocalFileFailure(t *testing.T) {
+	host := &rt.Fake{UserDataError: errors.New("no config directory")}
+	s := newTestSession(t, host, t.TempDir())
+
+	s.openUserDataFolder()
+
+	if len(host.Opens) != 0 {
+		t.Fatalf("opens = %q, want nothing opened", host.Opens)
+	}
+	if s.facts.Result != app.LocalIOFailed {
+		t.Fatalf("result = %v, want %v", s.facts.Result, app.LocalIOFailed)
+	}
+}
+
 func TestTheLuaTabCarriesTheFolderOfTheSourceLayout(t *testing.T) {
 	root := t.TempDir()
 	lua := filepath.Join(root, "config", "lua")

@@ -117,3 +117,20 @@ func TestTheAboutGroupRerunsTheWizard(t *testing.T) {
 		t.Errorf("texts = %q, want what the rerun starts from", got)
 	}
 }
+
+func TestTheAboutGroupOpensTheProgramFolderAndTheUserDataFolder(t *testing.T) {
+	program, data := new(int), new(int)
+	s := &screen{facts: app.Facts{Locale: "zh-CN", AppVersion: "0.1.0"}}
+	s.actions = view.Actions{
+		OpenProgram:  func() { *program = *program + 1 },
+		OpenUserData: func() { *data = *data + 1 },
+	}
+	tt := ui.NewTester(s.settings, settingsTestWidth, settingsTestHeight)
+
+	clickButton(t, tt, "程序目录")
+	clickButton(t, tt, "用户数据目录")
+
+	if *program != 1 || *data != 1 {
+		t.Fatalf("the program folder opened %d times and the user data folder %d times, want once each", *program, *data)
+	}
+}

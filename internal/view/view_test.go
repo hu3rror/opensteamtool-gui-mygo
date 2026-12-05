@@ -349,7 +349,7 @@ func clickButton(t *testing.T, tt *ui.Tester, label string) {
 
 const (
 	settingsTestWidth  = 1120
-	settingsTestHeight = 800
+	settingsTestHeight = 864
 )
 
 func settingsWindow(t *testing.T, facts app.Facts) (*screen, *ui.Tester) {

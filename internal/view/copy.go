@@ -79,6 +79,9 @@ const (
 	openDownloadPage         key = "打开下载页"
 	runWizard                key = "重新运行向导"
 	runWizardHint            key = "沿用当前语言、主题与路径"
+	foldersRow               key = "软件所在目录"
+	programFolder            key = "程序目录"
+	userDataFolder           key = "用户数据目录"
 	steamPathRow             key = "Steam 安装路径"
 	steamPathHint            key = "含 steam.exe 的目录"
 	steamPathError           key = "目录不存在或无法读取"
@@ -226,6 +229,9 @@ var copyTable = map[key]string{
 	openDownloadPage:         "Open the download page",
 	runWizard:                "Run the setup wizard again",
 	runWizardHint:            "The wizard uses the current language, theme and path.",
+	foldersRow:               "App folders",
+	programFolder:            "Program folder",
+	userDataFolder:           "User data folder",
 	steamPathRow:             "Steam installation path",
 	steamPathHint:            "Folder with steam.exe",
 	steamPathError:           "The directory does not exist or cannot be read",

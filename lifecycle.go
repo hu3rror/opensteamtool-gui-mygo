@@ -150,14 +150,32 @@ func (s *session) openLuaFolder() {
 	if !ok {
 		return
 	}
-	err := s.host.MkdirAll(dir)
-	if err == nil {
-		err = s.host.OpenPath(dir)
-	}
-	if err == nil {
+	if err := s.host.MkdirAll(dir); err != nil {
+		s.folderFailed(err)
 		return
 	}
-	log.Printf("open the Lua directory: %v", err)
+	s.openFolder(dir)
+}
+
+func (s *session) openProgramFolder() { s.openFolder(s.dir) }
+
+func (s *session) openUserDataFolder() {
+	dir, err := s.host.UserDataDir()
+	if err != nil {
+		s.folderFailed(err)
+		return
+	}
+	s.openFolder(dir)
+}
+
+func (s *session) openFolder(dir string) {
+	if err := s.host.OpenPath(dir); err != nil {
+		s.folderFailed(err)
+	}
+}
+
+func (s *session) folderFailed(err error) {
+	log.Printf("open the folder: %v", err)
 	s.mu.Lock()
 	s.facts.Result = app.LocalIOFailed
 	s.mu.Unlock()

@@ -39,6 +39,7 @@ type Runtime interface {
 	PickDirectory(title string, start string) (string, error)
 	OpenPath(path string) error
 	OpenURL(url string) error
+	UserDataDir() (string, error)
 	Get(url string) ([]byte, error)
 	Download(url string, report func(received, total int64)) ([]byte, error)
 	Fetch(url string, timeout time.Duration) (Response, error)
@@ -67,6 +68,9 @@ type Fake struct {
 	OpenedURLs   []string
 	OpenError    error
 	OpenURLError error
+
+	UserData      string
+	UserDataError error
 
 	Responses  map[string][]byte
 	FetchError error
