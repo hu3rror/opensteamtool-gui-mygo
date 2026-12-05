@@ -266,7 +266,8 @@ func sourceChoices(c *ui.Context, v app.View, st *State) {
 				choice(builtin.Key, builtin.Repository, sourceTooltip(v.Lang, builtin))
 			}
 			choice(CustomChoice, text(v.Lang, customRepository), "")
-		})
+			// Rows meet in a card; the group's spacing is for plain radio buttons.
+		}).Gap(0)
 	})
 	t := c.Theme()
 	if st.SourceChoice == source.KeyOfficial {
@@ -863,6 +864,7 @@ func entryControl(c *ui.Context, v app.View, st *State, a Actions) {
 					a.SetEntry(entry)
 				}
 			}
-		})
+			// Rows meet in a card; the group's spacing is for plain radio buttons.
+		}).Gap(0)
 	})
 }

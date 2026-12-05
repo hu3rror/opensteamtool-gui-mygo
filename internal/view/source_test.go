@@ -211,6 +211,27 @@ func TestACustomAddressCanBeApplied(t *testing.T) {
 	}
 }
 
+func TestTheChoiceRowsJoinTheirCard(t *testing.T) {
+	_, tt := sourceDialog(t, source.Community())
+	touching := func(first, second string) {
+		t.Helper()
+		a, inA := tt.Find(first)
+		b, inB := tt.Find(second)
+		if !inA || !inB {
+			t.Fatalf("no rows %q and %q in %q", first, second, tt.Texts())
+		}
+		if gap := b.Y - (a.Y + a.H); gap < -0.5 || gap > 0.5 {
+			t.Errorf("%q starts %.1f below %q, want the card's rows touching", second, gap, first)
+		}
+	}
+	touching("OpenSteam001/OpenSteamTool", "huanyuejue/OpenSteamTool")
+	if err := tt.Click("Steam 设置"); err != nil {
+		t.Fatalf("open the Steam tab: %v", err)
+	}
+	tt.Frame()
+	touching("默认", "早期隔离")
+}
+
 func TestTheSteamTabOffersBothEntriesForTheOpenSteamToolLayout(t *testing.T) {
 	s, tt := sourceDialog(t, source.Community())
 	var picked []source.Entry
