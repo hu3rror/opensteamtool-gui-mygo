@@ -182,6 +182,8 @@ func main() {
 		} else {
 			s.tray = true
 			tray.OnClick(func() { s.toggle() })
+			// The menu pops right after this listener, so the rebuild lands in the menu the user sees.
+			tray.OnRightClick(func() { s.refreshTray() })
 			s.retray = func() {
 				tray.SetToolTip(view.Title())
 				tray.SetMenu(trayMenu(s, updater.MenuItem()))
@@ -224,11 +226,20 @@ func (r *resizer) to(height int) {
 
 func trayMenu(s *session, update *mygo.MenuItem) *mygo.Menu {
 	lang := s.resolvedLanguage()
-	return mygo.NewMenu([]*mygo.MenuItem{
+	facts := s.factsWithoutGate()
+	items := []*mygo.MenuItem{
 		{Label: view.Show(lang), Click: func(*mygo.MenuItem, *mygo.Window) { s.wake() }},
 		{Label: view.RestartSteam(lang), Click: func(*mygo.MenuItem, *mygo.Window) { go s.restartSteam() }},
-		{Label: view.OpenLuaFolder(lang), Disabled: !s.factsWithoutGate().SteamPathValid, Click: func(*mygo.MenuItem, *mygo.Window) { go s.openLuaFolder() }},
+		{Label: view.OpenLuaFolder(lang), Disabled: !facts.SteamPathValid, Click: func(*mygo.MenuItem, *mygo.Window) { go s.openLuaFolder() }},
 		update,
-		{Label: view.Exit(lang), Click: func(*mygo.MenuItem, *mygo.Window) { s.requestExit() }},
-	})
+	}
+	if facts.Deployment == app.Applied {
+		items = append(items, &mygo.MenuItem{
+			Label:    view.ExitAndUninstall(lang),
+			Disabled: !s.idle(),
+			Click:    func(*mygo.MenuItem, *mygo.Window) { s.trayExitAndRemove() },
+		})
+	}
+	items = append(items, &mygo.MenuItem{Label: view.Exit(lang), Click: func(*mygo.MenuItem, *mygo.Window) { s.requestExit() }})
+	return mygo.NewMenu(items)
 }

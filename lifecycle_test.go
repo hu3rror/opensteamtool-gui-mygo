@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"opensteamtool-gui-mygo/internal/app"
+	"opensteamtool-gui-mygo/internal/config"
 	"opensteamtool-gui-mygo/internal/rt"
 	"opensteamtool-gui-mygo/internal/source"
 	"opensteamtool-gui-mygo/internal/view"
@@ -527,4 +528,199 @@ func TestClickingTheTrayIconTogglesTheWindow(t *testing.T) {
 	if shows != 1 || !visible {
 		t.Fatalf("shows = %d, visible = %v, want the hidden window shown", shows, visible)
 	}
+}
+
+func TestTheTrayMenuOffersTheExitAndRemoveOnlyWhileThePatchIsApplied(t *testing.T) {
+	s := newTestSession(t, &rt.Fake{}, t.TempDir())
+	lang := s.resolvedLanguage()
+	update := &mygo.MenuItem{Label: "检查更新…"}
+	without := []string{view.Show(lang), view.RestartSteam(lang), view.OpenLuaFolder(lang), update.Label, view.Exit(lang)}
+
+	if got := labels(trayMenu(s, update).Items()); !slices.Equal(got, without) {
+		t.Fatalf("labels = %q, want %q without the patch applied", got, without)
+	}
+
+	s.facts.Deployment = app.Applied
+
+	want := []string{view.Show(lang), view.RestartSteam(lang), view.OpenLuaFolder(lang), update.Label, view.ExitAndUninstall(lang), view.Exit(lang)}
+	if got := labels(trayMenu(s, update).Items()); !slices.Equal(got, want) {
+		t.Fatalf("labels = %q, want %q with the patch applied", got, want)
+	}
+}
+
+func TestTheTrayExitAndRemoveIsDisabledWhileTheGateIsBusy(t *testing.T) {
+	host, s, _ := appliedSteam(t, false)
+	update := &mygo.MenuItem{Label: "检查更新…"}
+	entry := func() *mygo.MenuItem {
+		for _, item := range trayMenu(s, update).Items() {
+			if item.Label == view.ExitAndUninstall(s.resolvedLanguage()) {
+				return item
+			}
+		}
+		return nil
+	}
+
+	if item := entry(); item == nil || item.Disabled {
+		t.Fatalf("entry = %+v, want the enabled exit and remove", item)
+	}
+	if !s.take(app.BusyApplyPatch) {
+		t.Fatal("the gate was not free")
+	}
+	if item := entry(); item == nil || !item.Disabled {
+		t.Fatalf("entry = %+v, want it disabled while the gate is taken", item)
+	}
+	if s.trayExitAndRemove() {
+		t.Fatal("a taken gate accepted the tray's exit and remove")
+	}
+	if len(host.Removes) != 0 || len(host.Spawned) != 0 {
+		t.Errorf("the refused entry removed %v and spawned %v", host.Removes, host.Spawned)
+	}
+}
+
+func TestTheTrayExitAndRemoveWithSteamRunningWakesTheWindowAndAsksFirst(t *testing.T) {
+	host, s, _ := appliedSteam(t, true)
+	s.tray = true
+	visible := false
+	s.visible = func() bool { return visible }
+	s.show = func() { visible = true }
+	s.frame = func() {
+		if !visible {
+			t.Error("the confirmation was drawn while the window was hidden")
+		}
+	}
+	var balloons int
+	s.notify = func(string) { balloons++ }
+
+	if !s.trayExitAndRemove() {
+		t.Fatal("the request was refused")
+	}
+
+	facts := s.factsWithoutGate()
+	if facts.Pending != app.ConfirmExitRemove || facts.Busy != app.Idle {
+		t.Fatalf("facts = %+v, want the question pending with an idle gate", facts)
+	}
+	if !visible {
+		t.Error("the window stayed hidden, the question cannot be answered")
+	}
+	if len(host.Removes) != 0 || len(host.Spawned) != 0 {
+		t.Errorf("the question removed %v and spawned %v", host.Removes, host.Spawned)
+	}
+	if balloons != 0 {
+		t.Errorf("balloons = %d, want none for a question answered in the window", balloons)
+	}
+}
+
+func TestTheTrayExitAndRemoveWithSteamStoppedRemovesWithoutAQuestion(t *testing.T) {
+	host, s, root := appliedSteam(t, false)
+	s.tray = true
+	s.visible = func() bool { return false }
+	var balloons []string
+	s.notify = func(body string) { balloons = append(balloons, body) }
+	update := &mygo.MenuItem{Label: "检查更新…"}
+	var menu *mygo.Menu
+	s.retray = func() { menu = trayMenu(s, update) }
+
+	runCommand(t, s, s.trayExitAndRemove)
+
+	facts := s.factsWithoutGate()
+	if facts.Result != app.PatchRemoved || facts.Deployment != app.NotApplied || facts.Pending != app.NoConfirmation {
+		t.Fatalf("facts = %+v, want the patch removed without a question", facts)
+	}
+	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
+		if host.IsFile(filepath.Join(root, name)) {
+			t.Errorf("%s survived the removal", name)
+		}
+	}
+	if len(balloons) != 1 {
+		t.Fatalf("balloons = %q, want the outcome once", balloons)
+	}
+	if want, _ := view.ResultLabel(s.resolvedLanguage(), app.PatchRemoved); balloons[0] != want {
+		t.Errorf("balloon = %q, want %q", balloons[0], want)
+	}
+	if menu == nil {
+		t.Fatal("the removal left the tray menu as it was")
+	}
+	if slices.Contains(labels(menu.Items()), view.ExitAndUninstall(s.resolvedLanguage())) {
+		t.Errorf("labels = %q, want the entry gone after the removal", labels(menu.Items()))
+	}
+}
+
+func TestTheTrayNamesTheOutcomeOnlyWhileTheWindowIsHidden(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		tray    bool
+		visible bool
+		want    int
+	}{
+		{"hidden with a tray", true, false, 1},
+		{"visible with a tray", true, true, 0},
+		{"hidden without a tray", false, false, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, s, _ := appliedSteam(t, false)
+			s.tray = c.tray
+			s.visible = func() bool { return c.visible }
+			var balloons []string
+			s.notify = func(body string) { balloons = append(balloons, body) }
+
+			runCommand(t, s, s.uninstall)
+
+			if len(balloons) != c.want {
+				t.Fatalf("balloons = %q, want %d", balloons, c.want)
+			}
+		})
+	}
+}
+
+func TestTheTrayRightClickRefreshFollowsTheFactsOnDisk(t *testing.T) {
+	host, s, root := appliedSteam(t, false)
+	lang := s.resolvedLanguage()
+	names := []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"}
+	removeLayout := func() {
+		for _, name := range names {
+			delete(host.Files, filepath.Join(root, name))
+		}
+	}
+	removeLayout()
+	s.persist = func(config.Config) error {
+		t.Error("the refresh wrote the config")
+		return nil
+	}
+	update := &mygo.MenuItem{Label: "检查更新…"}
+	var menu *mygo.Menu
+	s.retray = func() { menu = trayMenu(s, update) }
+	offered := func() bool { return slices.Contains(labels(menu.Items()), view.ExitAndUninstall(lang)) }
+
+	s.refreshTray()
+	if menu == nil || offered() {
+		t.Fatal("the entry showed without the patch on disk")
+	}
+
+	for _, name := range names {
+		host.Files[filepath.Join(root, name)] = true
+	}
+	s.refreshTray()
+	if !offered() {
+		t.Fatalf("labels = %q, want the entry once the layout files land", labels(menu.Items()))
+	}
+
+	host.Procs = []rt.Process{{PID: 100, Exe: filepath.Join(root, "steam.exe")}}
+	s.refreshTray()
+	if !s.factsWithoutGate().SteamRunning {
+		t.Error("the refresh kept Steam stopped while it runs")
+	}
+
+	removeLayout()
+	s.refreshTray()
+	if offered() {
+		t.Fatalf("labels = %q, want the entry gone once the files are deleted", labels(menu.Items()))
+	}
+}
+
+func labels(items []*mygo.MenuItem) []string {
+	words := make([]string, len(items))
+	for i, item := range items {
+		words[i] = item.Label
+	}
+	return words
 }

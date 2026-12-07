@@ -456,10 +456,19 @@ func WizardDownloadFailure(l app.Lang, result app.Result) string {
 func RestartSteam(l app.Lang) string   { return text(l, restartSteam) }
 func SteamDirectory(l app.Lang) string { return text(l, steamDialogTitle) }
 
-func Show(l app.Lang) string          { return text(l, showWindow) }
-func Exit(l app.Lang) string          { return text(l, exitApp) }
-func OpenLuaFolder(l app.Lang) string { return text(l, openLuaFolder) }
-func TrayRunning(l app.Lang) string   { return text(l, trayRunning) }
+func Show(l app.Lang) string             { return text(l, showWindow) }
+func Exit(l app.Lang) string             { return text(l, exitApp) }
+func OpenLuaFolder(l app.Lang) string    { return text(l, openLuaFolder) }
+func TrayRunning(l app.Lang) string      { return text(l, trayRunning) }
+func ExitAndUninstall(l app.Lang) string { return text(l, exitAndUninstall) }
+
+func ResultLabel(l app.Lang, result app.Result) (string, bool) {
+	k, ok := resultCopies[result]
+	if !ok {
+		return "", false
+	}
+	return text(l, k), true
+}
 
 var healthCopies = map[app.Health]key{
 	app.HealthChecking:           compatChecking,

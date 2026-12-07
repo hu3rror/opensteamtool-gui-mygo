@@ -6,6 +6,7 @@ import (
 	"opensteamtool-gui-mygo/internal/app"
 	"opensteamtool-gui-mygo/internal/deploy"
 	"opensteamtool-gui-mygo/internal/source"
+	"opensteamtool-gui-mygo/internal/view"
 )
 
 type uninstallRun struct {
@@ -19,6 +20,18 @@ func (s *session) uninstall() bool {
 
 func (s *session) exitSteamAndUninstall() bool {
 	return s.request(app.ConfirmExitRemove, uninstallRun{stop: true})
+}
+
+// trayExitAndRemove is the exit-and-remove entry of the tray: the confirmation
+// lives in the window, so the window comes back before the question is set.
+func (s *session) trayExitAndRemove() bool {
+	if !s.idle() {
+		return false
+	}
+	if s.factsWithoutGate().SteamRunning {
+		s.wake()
+	}
+	return s.exitSteamAndUninstall()
 }
 
 func (s *session) uninstallAndRestart() bool {
@@ -116,6 +129,19 @@ func (s *session) finishUninstall(result app.Result) {
 		s.mu.Lock()
 		s.facts = next
 		s.mu.Unlock()
+		s.reportTray(result)
 		s.done(result)
+		s.retray()
 	})
+}
+
+// reportTray names the outcome of a removal that ran without a visible window,
+// whose in-window result line nobody reads.
+func (s *session) reportTray(result app.Result) {
+	if s.visible() || !s.tray {
+		return
+	}
+	if body, ok := view.ResultLabel(s.resolvedLanguage(), result); ok {
+		s.notify(body)
+	}
 }
