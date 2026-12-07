@@ -1063,6 +1063,22 @@ func TestAFailedLaunchKeepsTheSnapshotAndTheFailuresApart(t *testing.T) {
 	}
 }
 
+func TestAFailedLaunchStillOffersTheRemoval(t *testing.T) {
+	host, s, _ := patchedSteam(t, false)
+	host.OnSpawn = func(rt.Launch) {}
+
+	runCommand(t, s, s.applyPatch)
+
+	facts := s.factsWithoutGate()
+	if facts.Result != app.StartSteamFailed || !facts.PatchFailed || facts.Deployment != app.Applied {
+		t.Fatalf("facts = %+v, want the applied deployment beside the failed launch", facts)
+	}
+	texts := shown(t, s)
+	if !slices.Contains(texts, "卸载补丁") || !slices.Contains(texts, "卸载补丁并重启 Steam") {
+		t.Errorf("texts = %q, want the removal actions offered", texts)
+	}
+}
+
 func TestAStateRefreshClearsTheApplyFailure(t *testing.T) {
 	host, s, root := patchedSteam(t, false)
 	host.Files[filepath.Join(root, "version.dll")] = true

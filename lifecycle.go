@@ -93,15 +93,18 @@ func (s *session) wake() {
 
 func (s *session) refreshTray() {
 	s.refresh()
-	facts := s.factsWithoutGate()
-	deployment := app.NotApplied
-	if facts.SteamPathValid {
-		deployment = deploymentOf(s.config(), s.host)
-	}
+	deployment := s.deploymentOnDisk()
 	s.mu.Lock()
 	s.facts.Deployment = deployment
 	s.mu.Unlock()
 	s.retray()
+}
+
+func (s *session) deploymentOnDisk() app.Deployment {
+	if !s.factsWithoutGate().SteamPathValid {
+		return app.NotApplied
+	}
+	return deploymentOf(s.config(), s.host)
 }
 
 func (s *session) requestExit() {

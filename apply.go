@@ -101,7 +101,9 @@ func (s *session) recordApply(src source.Source, build string) {
 
 func (s *session) failApply(result app.Result, conflict string) {
 	s.onUI(func() {
+		deployment := s.deploymentOnDisk()
 		s.mu.Lock()
+		s.facts.Deployment = deployment
 		s.facts.PatchFailed = true
 		s.facts.Conflict = conflict
 		s.mu.Unlock()
