@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.0] - 2026-12-07
+
+### Added
+
+- The tray menu offers **Exit Steam and remove the patch** while the patch is applied: it closes Steam, removes the layout files and leaves Steam closed. The entry exists only while the patch is applied, greys out while another operation runs, and follows the files on disk because the menu is rebuilt on each right-click. A hidden window gets the outcome as a tray balloon; a visible one keeps the result line.
+
+### Fixed
+
+- A failed Steam launch no longer drops the removal actions. The deployment is recomputed when the apply fails, so a patch whose files did land still offers **Remove patch** and **Remove patch and restart Steam**.
+
 ## [0.10.0] - 2026-12-05
 
 ### Added
