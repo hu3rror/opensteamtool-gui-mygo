@@ -548,7 +548,7 @@ func TestTheTrayMenuOffersTheExitAndRemoveOnlyWhileThePatchIsApplied(t *testing.
 	}
 }
 
-func TestTheTrayExitAndRemoveIsDisabledWhileTheGateIsBusy(t *testing.T) {
+func TestTheTrayExitAndRemoveEntryIsDisabledWhileTheGateIsBusy(t *testing.T) {
 	host, s, _ := appliedSteam(t, false)
 	update := &mygo.MenuItem{Label: "检查更新…"}
 	entry := func() *mygo.MenuItem {
@@ -569,7 +569,7 @@ func TestTheTrayExitAndRemoveIsDisabledWhileTheGateIsBusy(t *testing.T) {
 	if item := entry(); item == nil || !item.Disabled {
 		t.Fatalf("entry = %+v, want it disabled while the gate is taken", item)
 	}
-	if s.trayExitAndRemove() {
+	if s.exitSteamAndUninstall() {
 		t.Fatal("a taken gate accepted the tray's exit and remove")
 	}
 	if len(host.Removes) != 0 || len(host.Spawned) != 0 {
@@ -577,7 +577,7 @@ func TestTheTrayExitAndRemoveIsDisabledWhileTheGateIsBusy(t *testing.T) {
 	}
 }
 
-func TestTheTrayExitAndRemoveWithSteamRunningWakesTheWindowAndAsksFirst(t *testing.T) {
+func TestTheExitAndRemoveWithSteamRunningBringsTheWindowBackForTheQuestion(t *testing.T) {
 	host, s, _ := appliedSteam(t, true)
 	s.tray = true
 	visible := false
@@ -591,7 +591,7 @@ func TestTheTrayExitAndRemoveWithSteamRunningWakesTheWindowAndAsksFirst(t *testi
 	var balloons int
 	s.notify = func(string) { balloons++ }
 
-	if !s.trayExitAndRemove() {
+	if !s.exitSteamAndUninstall() {
 		t.Fatal("the request was refused")
 	}
 
@@ -608,6 +608,15 @@ func TestTheTrayExitAndRemoveWithSteamRunningWakesTheWindowAndAsksFirst(t *testi
 	if balloons != 0 {
 		t.Errorf("balloons = %d, want none for a question answered in the window", balloons)
 	}
+	s.declinePending()
+
+	facts = s.factsWithoutGate()
+	if facts.Pending != app.NoConfirmation || facts.Result != app.NoResult {
+		t.Fatalf("facts = %+v, want the decline to leave the outcome alone", facts)
+	}
+	if balloons != 0 || len(host.Removes) != 0 || len(host.Spawned) != 0 {
+		t.Errorf("the decline ballooned %d and removed %v", balloons, host.Removes)
+	}
 }
 
 func TestTheTrayExitAndRemoveWithSteamStoppedRemovesWithoutAQuestion(t *testing.T) {
@@ -620,7 +629,7 @@ func TestTheTrayExitAndRemoveWithSteamStoppedRemovesWithoutAQuestion(t *testing.
 	var menu *mygo.Menu
 	s.retray = func() { menu = trayMenu(s, update) }
 
-	runCommand(t, s, s.trayExitAndRemove)
+	runCommand(t, s, s.exitSteamAndUninstall)
 
 	facts := s.factsWithoutGate()
 	if facts.Result != app.PatchRemoved || facts.Deployment != app.NotApplied || facts.Pending != app.NoConfirmation {

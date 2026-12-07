@@ -22,18 +22,6 @@ func (s *session) exitSteamAndUninstall() bool {
 	return s.request(app.ConfirmExitRemove, uninstallRun{stop: true})
 }
 
-// trayExitAndRemove is the exit-and-remove entry of the tray: the confirmation
-// lives in the window, so the window comes back before the question is set.
-func (s *session) trayExitAndRemove() bool {
-	if !s.idle() {
-		return false
-	}
-	if s.factsWithoutGate().SteamRunning {
-		s.wake()
-	}
-	return s.exitSteamAndUninstall()
-}
-
 func (s *session) uninstallAndRestart() bool {
 	return s.request(app.ConfirmRemoveAndRestart, uninstallRun{restart: true})
 }
@@ -43,6 +31,7 @@ func (s *session) request(pending app.Confirmation, run uninstallRun) bool {
 		return false
 	}
 	if s.factsWithoutGate().SteamRunning {
+		s.wake()
 		s.setPending(pending)
 		return true
 	}
@@ -135,8 +124,6 @@ func (s *session) finishUninstall(result app.Result) {
 	})
 }
 
-// reportTray names the outcome of a removal that ran without a visible window,
-// whose in-window result line nobody reads.
 func (s *session) reportTray(result app.Result) {
 	if s.visible() || !s.tray {
 		return

@@ -9,7 +9,6 @@ import (
 
 	"opensteamtool-gui-mygo/internal/app"
 	"opensteamtool-gui-mygo/internal/deploy"
-	"opensteamtool-gui-mygo/internal/steam"
 	"opensteamtool-gui-mygo/internal/view"
 )
 
@@ -92,19 +91,14 @@ func (s *session) wake() {
 	s.draw()
 }
 
-// refreshTray follows the two facts the tray menu reads, so the menu matches the
-// Steam processes and the files on disk each time it opens.
 func (s *session) refreshTray() {
+	s.refresh()
 	facts := s.factsWithoutGate()
-	running, err := steam.Running(s.host, facts.SteamPath)
 	deployment := app.NotApplied
 	if facts.SteamPathValid {
 		deployment = deploymentOf(s.config(), s.host)
 	}
 	s.mu.Lock()
-	if err == nil {
-		s.facts.SteamRunning = running
-	}
 	s.facts.Deployment = deployment
 	s.mu.Unlock()
 	s.retray()

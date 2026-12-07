@@ -358,8 +358,8 @@ func statusWords(v app.View) []string {
 	if stage, ok := app.Stage(v.Status.Busy); ok {
 		words = append(words, text(v.Lang, mainStateKeys[stage]))
 	}
-	if copy, ok := resultCopies[v.Status.Result]; ok {
-		words = append(words, text(v.Lang, copy))
+	if word, ok := ResultLabel(v.Lang, v.Status.Result); ok {
+		words = append(words, word)
 	}
 	return words
 }

@@ -237,7 +237,7 @@ func trayMenu(s *session, update *mygo.MenuItem) *mygo.Menu {
 		items = append(items, &mygo.MenuItem{
 			Label:    view.ExitAndUninstall(lang),
 			Disabled: !s.idle(),
-			Click:    func(*mygo.MenuItem, *mygo.Window) { s.trayExitAndRemove() },
+			Click:    func(*mygo.MenuItem, *mygo.Window) { s.exitSteamAndUninstall() },
 		})
 	}
 	items = append(items, &mygo.MenuItem{Label: view.Exit(lang), Click: func(*mygo.MenuItem, *mygo.Window) { s.requestExit() }})
