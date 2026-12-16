@@ -262,9 +262,11 @@ func TestTheExitGivesUpOnAFileStepThatNeverEnds(t *testing.T) {
 
 func TestTheSteamEdgesFollowTheVisibility(t *testing.T) {
 	root := t.TempDir()
-	host := &rt.Fake{}
+	host := &rt.Fake{Dirs: map[string]bool{root: true}, Files: map[string]bool{}}
+	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
+		host.Files[filepath.Join(root, name)] = true
+	}
 	s := newTestSession(t, host, root)
-	s.facts.Deployment = app.Applied
 	visible := true
 	var hides, shows int
 	s.visible = func() bool { return visible }
@@ -324,6 +326,43 @@ func TestAStartedSteamLeavesTheWindowOpenWithoutThePatch(t *testing.T) {
 	}
 	if balloons != 0 {
 		t.Fatalf("balloons = %d, want no tray notice without a hide", balloons)
+	}
+}
+
+func TestThePollFollowsThePatchFilesOnDisk(t *testing.T) {
+	host, s, root := appliedSteam(t, false)
+	frames := 0
+	s.visible = func() bool { return true }
+	s.frame = func() { frames++ }
+	s.poll()
+	frames = 0
+
+	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
+		delete(host.Files, filepath.Join(root, name))
+	}
+	s.poll()
+
+	if got := s.factsWithoutGate().Deployment; got != app.NotApplied {
+		t.Fatalf("deployment = %v after the patch files were gone, want %v", got, app.NotApplied)
+	}
+	if frames < 1 {
+		t.Fatalf("frames = %d, want the removal repainted", frames)
+	}
+}
+
+func TestThePollLeavesTheDeploymentAloneWhileAnOperationRuns(t *testing.T) {
+	host, s, root := appliedSteam(t, false)
+	if !s.take(app.BusyApplyPatch) {
+		t.Fatal("the gate refused the apply")
+	}
+
+	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
+		delete(host.Files, filepath.Join(root, name))
+	}
+	s.poll()
+
+	if got := s.factsWithoutGate().Deployment; got != app.Applied {
+		t.Fatalf("deployment = %v while the apply runs, want %v kept", got, app.Applied)
 	}
 }
 

@@ -133,11 +133,30 @@ func (s *session) exit() {
 func (s *session) poll() {
 	s.startCompat()
 	was := s.factsWithoutGate().SteamRunning
-	if !s.refresh() {
+	steamChanged := s.refresh()
+	deploymentChanged := s.followDeployment()
+	if !steamChanged && !deploymentChanged {
 		return
 	}
 	s.followSteam(was)
 	s.paint()
+}
+
+// followDeployment rereads the patch files and returns whether the deployment fact changed. An
+// operation in flight owns the fact: its half-written layout would read as not applied.
+func (s *session) followDeployment() bool {
+	s.mu.Lock()
+	busy := s.gate.Busy() != app.Idle
+	s.mu.Unlock()
+	if busy {
+		return false
+	}
+	deployment := s.deploymentOnDisk()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := s.facts.Deployment != deployment
+	s.facts.Deployment = deployment
+	return changed
 }
 
 func (s *session) followSteam(wasRunning bool) {
