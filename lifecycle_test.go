@@ -17,6 +17,7 @@ import (
 
 func TestClosingTheWindowKeepsTheProcessInTheTray(t *testing.T) {
 	s := newTestSession(t, &rt.Fake{}, t.TempDir())
+	s.facts.Deployment = app.Applied
 	s.tray = true
 	visible := true
 	var hides, balloons int
@@ -50,6 +51,7 @@ func TestClosingTheWindowKeepsTheProcessInTheTray(t *testing.T) {
 
 func TestTheTrayNoticeShowsOnlyOncePerInstall(t *testing.T) {
 	s := newTestSession(t, &rt.Fake{}, t.TempDir())
+	s.facts.Deployment = app.Applied
 	s.tray = true
 	visible := true
 	var balloons int
@@ -67,6 +69,7 @@ func TestTheTrayNoticeShowsOnlyOncePerInstall(t *testing.T) {
 	}
 
 	restarted := newSession(&rt.Fake{}, noSleep, "zh-CN", cfg, true, t.TempDir())
+	restarted.facts.Deployment = app.Applied
 	restarted.tray = true
 	shown := true
 	var again int
@@ -91,6 +94,26 @@ func TestClosingTheWindowWithoutATrayEndsTheProcess(t *testing.T) {
 	}
 	if hides != 0 {
 		t.Fatalf("hides = %d, want 0", hides)
+	}
+}
+
+func TestClosingTheWindowWithoutThePatchQuitsInsteadOfHiding(t *testing.T) {
+	s := newTestSession(t, &rt.Fake{}, t.TempDir())
+	s.tray = true
+	var hides, quits, themes, updates int
+	s.hide = func() { hides++ }
+	s.quit = func() { quits++ }
+	s.stopTheme = func() { themes++ }
+	s.stopUpdates = func() { updates++ }
+
+	if s.closeWindow() {
+		t.Fatal("the close was let through without a patch to keep watching")
+	}
+	if hides != 0 || quits != 1 || themes != 1 || updates != 1 {
+		t.Fatalf("hides = %d, quits = %d, watchers stopped = %d/%d, want 0, 1, 1, 1", hides, quits, themes, updates)
+	}
+	if !s.quitting {
+		t.Fatal("the session is not quitting, the quit a close starts would run twice")
 	}
 }
 
@@ -241,6 +264,7 @@ func TestTheSteamEdgesFollowTheVisibility(t *testing.T) {
 	root := t.TempDir()
 	host := &rt.Fake{}
 	s := newTestSession(t, host, root)
+	s.facts.Deployment = app.Applied
 	visible := true
 	var hides, shows int
 	s.visible = func() bool { return visible }
@@ -276,6 +300,30 @@ func TestTheSteamEdgesFollowTheVisibility(t *testing.T) {
 	s.poll()
 	if shows != 1 || !visible {
 		t.Fatalf("shows = %d, visible = %v, want the stopped Steam to show the window", shows, visible)
+	}
+}
+
+func TestAStartedSteamLeavesTheWindowOpenWithoutThePatch(t *testing.T) {
+	root := t.TempDir()
+	host := &rt.Fake{}
+	s := newTestSession(t, host, root)
+	visible := true
+	var hides, balloons int
+	s.visible = func() bool { return visible }
+	s.hide = func() {
+		hides++
+		visible = false
+	}
+	s.notify = func(string) { balloons++ }
+
+	host.Procs = []rt.Process{{PID: 100, Exe: filepath.Join(root, "steam.exe")}}
+	s.poll()
+
+	if hides != 0 || !visible {
+		t.Fatalf("hides = %d, visible = %v, want the window kept while nothing is deployed", hides, visible)
+	}
+	if balloons != 0 {
+		t.Fatalf("balloons = %d, want no tray notice without a hide", balloons)
 	}
 }
 

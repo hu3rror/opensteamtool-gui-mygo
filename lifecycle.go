@@ -32,6 +32,10 @@ func (s *session) closeWindow() bool {
 	if !s.tray {
 		return true
 	}
+	if s.factsWithoutGate().Deployment != app.Applied {
+		s.exit()
+		return false
+	}
 	s.hideToTray()
 	return false
 }
@@ -137,11 +141,14 @@ func (s *session) poll() {
 }
 
 func (s *session) followSteam(wasRunning bool) {
-	running := s.factsWithoutGate().SteamRunning
+	facts := s.factsWithoutGate()
 	switch {
-	case running && !wasRunning:
+	case facts.SteamRunning && !wasRunning:
+		if facts.Deployment != app.Applied {
+			return
+		}
 		s.hideToTray()
-	case wasRunning && !running:
+	case wasRunning && !facts.SteamRunning:
 		s.wake()
 	}
 }
