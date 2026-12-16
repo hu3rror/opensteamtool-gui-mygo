@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.12.0] - 2026-12-16
+
+### Changed
+
+- The main window goes to the tray only while the patch is applied. Without a patch, its close button ends the program and a started Steam leaves the window open, so nothing waits in the tray to be found again. With the patch applied, the close still hides the window and a stopped Steam still brings it back.
+
+### Fixed
+
+- The deployment state follows the patch files on the disk. The 2-second poll rereads them while no operation runs, so patch files deleted or copied in by hand now reach the main screen, the close rule and the auto-hide within one poll interval. Before, only an apply or a removal changed the state.
 ## [0.11.0] - 2026-12-07
 
 ### Added
