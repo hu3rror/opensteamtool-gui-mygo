@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.1] - 2026-12-25
+
+### Fixed
+
+- The main window and setup wizard now open at 480×500 and 480×700 instead of 460 wide, so the title bar shows the full app name and version beside the settings gear.
 ## [0.13.0] - 2026-12-25
 
 ### Changed
