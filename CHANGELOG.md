@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.3] - 2026-12-25
+
+### Fixed
+
+- Layout A deploys its patch files under , where Steam loads . Old layout A files left in the Steam root are cleaned on deploy and removal. A root-only deployment reads as not applied and needs a re-apply. The retired early entry is unavailable for every source, including custom sources.
 ## [0.13.2] - 2026-12-25
 
 ### Fixed
