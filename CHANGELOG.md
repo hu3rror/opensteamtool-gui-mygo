@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.0] - 2026-12-25
+
+### Changed
+
+- Settings open from a gear button at the end of the custom title bar instead of a button in the main screen. The gear appears on the main screen and in the setup wizard, with its name and tooltip in the app language.
 ## [0.12.0] - 2026-12-16
 
 ### Changed
