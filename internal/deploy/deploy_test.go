@@ -13,6 +13,13 @@ import (
 	"opensteamtool-gui-mygo/internal/source"
 )
 
+func layoutTarget(root string, layout source.Layout, name string) string {
+	if member, ok := layout.Manifest().FileMember(name); ok {
+		return filepath.Join(root, filepath.FromSlash(member.Path()))
+	}
+	return filepath.Join(root, name)
+}
+
 func payload(names ...string) []patch.File {
 	files := make([]patch.File, 0, len(names))
 	for _, name := range names {
@@ -34,7 +41,7 @@ func TestADeployWritesEveryFileByRename(t *testing.T) {
 		t.Fatalf("Write: %v", err)
 	}
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		target := filepath.Join(root, name)
+		target := layoutTarget(root, source.LayoutOpenSteamTool, name)
 		if !host.IsFile(target) {
 			t.Errorf("%s did not land in the Steam directory", name)
 		}
@@ -57,7 +64,7 @@ func TestADeployWritesEveryFileByRename(t *testing.T) {
 
 func TestAConflictingEntryBlocksTheWholeWrite(t *testing.T) {
 	root := `C:\Steam`
-	stale := filepath.Join(root, "version.dll")
+	stale := layoutTarget(root, source.LayoutOpenSteamTool, "version.dll")
 	host := &rt.Fake{Dirs: map[string]bool{root: true}, Files: map[string]bool{stale: true}}
 	plan := planFor(root, source.LayoutOpenSteamTool, source.EntryDefault, "OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll")
 
@@ -90,7 +97,7 @@ func TestRemoveAndDeployClearsTheConflict(t *testing.T) {
 	if host.IsFile(stale) {
 		t.Error("the conflicting file survived the retry")
 	}
-	if !host.IsFile(filepath.Join(root, "dwmapi.dll")) {
+	if !host.IsFile(layoutTarget(root, source.LayoutOpenSteamTool, "dwmapi.dll")) {
 		t.Error("the deploy did not land after the removal")
 	}
 }
@@ -126,14 +133,44 @@ func TestTheOtherLayoutsFilesGoAndNothingElse(t *testing.T) {
 	if err := deploy.Write(host, plan); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	for _, name := range []string{"SteamDaddy.dll", "cloud_redirect.dll", "steamdaddy.toml"} {
+	for _, name := range []string{"SteamDaddy.dll", "cloud_redirect.dll", "steamdaddy.toml", "xinput1_4.dll"} {
 		if host.IsFile(filepath.Join(root, name)) {
 			t.Errorf("the other layout's %s survived the switch", name)
 		}
 	}
-	for _, name := range []string{"xinput1_4.dll", "notes.txt"} {
-		if !host.IsFile(filepath.Join(root, name)) {
-			t.Errorf("%s was removed, want it kept", name)
+	if !host.IsFile(filepath.Join(root, "notes.txt")) {
+		t.Error("notes.txt was removed, want it kept")
+	}
+	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
+		if !host.IsFile(layoutTarget(root, source.LayoutOpenSteamTool, name)) {
+			t.Errorf("%s did not land under bin", name)
+		}
+	}
+}
+
+func TestADeployClearsOldLayoutARootFiles(t *testing.T) {
+	root := `C:\\Steam`
+	held := map[string]bool{}
+	for _, name := range []string{"OpenSteamTool.dll", "dwmapi.dll", "xinput1_4.dll", "version.dll", "notes.txt"} {
+		held[filepath.Join(root, name)] = true
+	}
+	host := &rt.Fake{Dirs: map[string]bool{root: true}, Files: held}
+	plan := planFor(root, source.LayoutOpenSteamTool, source.EntryDefault, "OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll")
+
+	if err := deploy.Write(host, plan); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	for _, name := range []string{"OpenSteamTool.dll", "dwmapi.dll", "xinput1_4.dll", "version.dll"} {
+		if host.IsFile(filepath.Join(root, name)) {
+			t.Errorf("old root file %s survived the deploy", name)
+		}
+	}
+	if !host.IsFile(filepath.Join(root, "notes.txt")) {
+		t.Error("notes.txt was removed, want it kept")
+	}
+	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
+		if !host.IsFile(layoutTarget(root, source.LayoutOpenSteamTool, name)) {
+			t.Errorf("%s did not land under bin", name)
 		}
 	}
 }
@@ -184,17 +221,17 @@ func TestAMidWayFailureLeavesTheEarlierFileIntact(t *testing.T) {
 	if err := deploy.Write(host, plan); err == nil {
 		t.Fatal("a failed write came back without an error")
 	}
-	if !host.IsFile(filepath.Join(root, "OpenSteamTool.dll")) {
+	if !host.IsFile(layoutTarget(root, source.LayoutOpenSteamTool, "OpenSteamTool.dll")) {
 		t.Error("the file written before the failure is gone")
 	}
-	if host.IsFile(filepath.Join(root, "dwmapi.dll")) {
+	if host.IsFile(layoutTarget(root, source.LayoutOpenSteamTool, "dwmapi.dll")) {
 		t.Error("the deploy went on after the failure")
 	}
 }
 
 func TestAFailedRenameLeavesTheOldFileAndTakesTheTempAway(t *testing.T) {
 	root := `C:\Steam`
-	held := filepath.Join(root, "dwmapi.dll")
+	held := layoutTarget(root, source.LayoutOpenSteamTool, "dwmapi.dll")
 	host := broken{Fake: &rt.Fake{Dirs: map[string]bool{root: true}, Files: map[string]bool{held: true}}, rename: "dwmapi.dll"}
 	plan := planFor(root, source.LayoutOpenSteamTool, source.EntryDefault, "OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll")
 
@@ -263,6 +300,9 @@ func TestAnUninstallTakesTheListedRootFilesAndNothingElse(t *testing.T) {
 	held := map[string]bool{}
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll", "version.dll", "user.lua"} {
 		held[filepath.Join(root, name)] = true
+		if layoutTarget(root, source.LayoutOpenSteamTool, name) != filepath.Join(root, name) {
+			held[layoutTarget(root, source.LayoutOpenSteamTool, name)] = true
+		}
 	}
 	host := &rt.Fake{Dirs: map[string]bool{root: true, filepath.Join(root, "config", "lua"): true}, Files: held}
 	removal := deploy.Removal{Root: root, ToolDir: `C:\Tools`, Layout: source.LayoutOpenSteamTool}
@@ -271,7 +311,7 @@ func TestAnUninstallTakesTheListedRootFilesAndNothingElse(t *testing.T) {
 		t.Fatalf("Uninstall: %v", err)
 	}
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll", "version.dll"} {
-		if host.IsFile(filepath.Join(root, name)) {
+		if host.IsFile(filepath.Join(root, name)) || host.IsFile(layoutTarget(root, source.LayoutOpenSteamTool, name)) {
 			t.Errorf("the layout file %s survived the removal", name)
 		}
 	}
@@ -519,7 +559,7 @@ func TestAFailedSaveBlocksTheSwitchBeforeAnyRemoval(t *testing.T) {
 			t.Errorf("%s was removed after the failed save", name)
 		}
 	}
-	if host.IsFile(filepath.Join(root, "OpenSteamTool.dll")) {
+	if host.IsFile(layoutTarget(root, source.LayoutOpenSteamTool, "OpenSteamTool.dll")) {
 		t.Error("the switch went on after the failed save")
 	}
 }

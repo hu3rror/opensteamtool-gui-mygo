@@ -52,6 +52,9 @@ func Write(host Files, plan Plan) error {
 	if err := clearOther(host, plan); err != nil {
 		return err
 	}
+	if err := removeLegacy(host, plan.Root, plan.Layout.Manifest()); err != nil {
+		return err
+	}
 	return writeAll(host, plan)
 }
 
@@ -61,8 +64,9 @@ func Uninstall(host Files, removal Removal) error {
 			return err
 		}
 	}
-	for _, name := range removal.Layout.Manifest().RootFiles() {
-		target := filepath.Join(removal.Root, name)
+	manifest := removal.Layout.Manifest()
+	for _, rel := range append(manifest.RootFiles(), manifest.Legacy...) {
+		target := relTarget(removal.Root, rel)
 		if !host.IsFile(target) {
 			continue
 		}
@@ -73,33 +77,57 @@ func Uninstall(host Files, removal Removal) error {
 	return nil
 }
 
-func conflicting(host Files, layout source.Layout, entry source.Entry, root string) (string, bool) {
+func relTarget(root string, rel string) string {
+	return filepath.Join(root, filepath.FromSlash(rel))
+}
+
+func conflicting(host Files, layout source.Layout, entry source.Entry, root string) (string, string, bool) {
 	manifest := layout.Manifest()
 	for _, member := range manifest.Entries {
 		if member.Entry == entry {
 			continue
 		}
-		if host.IsFile(filepath.Join(root, member.Name)) {
-			return member.Name, true
+		if host.IsFile(relTarget(root, member.Member.Path())) {
+			return member.Name, member.Member.Path(), true
 		}
 	}
 	for _, name := range manifest.Forbidden {
-		if host.IsFile(filepath.Join(root, name)) {
-			return name, true
+		if host.IsFile(relTarget(root, name)) {
+			return name, name, true
 		}
 	}
-	return "", false
+	return "", "", false
 }
 
 func resolveConflict(host Files, plan Plan) error {
-	name, found := conflicting(host, plan.Layout, plan.Entry, plan.Root)
+	name, rel, found := conflicting(host, plan.Layout, plan.Entry, plan.Root)
 	if !found {
 		return nil
 	}
 	if plan.Remove != name {
 		return Conflict{Name: name}
 	}
-	return host.Remove(filepath.Join(plan.Root, name))
+	return host.Remove(relTarget(plan.Root, rel))
+}
+
+func removeLegacy(host Files, root string, manifest source.Manifest) error {
+	own := map[string]bool{}
+	for _, rel := range manifest.RootFiles() {
+		own[rel] = true
+	}
+	for _, rel := range manifest.Legacy {
+		if own[rel] {
+			continue
+		}
+		target := relTarget(root, rel)
+		if !host.IsFile(target) {
+			continue
+		}
+		if err := host.Remove(target); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func clearOther(host Files, plan Plan) error {
@@ -114,12 +142,16 @@ func clearOther(host Files, plan Plan) error {
 		}
 	}
 	own := map[string]bool{}
-	for _, name := range plan.Layout.Manifest().RootFiles() {
-		own[name] = true
+	for _, rel := range plan.Layout.Manifest().RootFiles() {
+		own[rel] = true
 	}
-	for _, name := range other.Manifest().RootFiles() {
-		target := filepath.Join(plan.Root, name)
-		if own[name] || !host.IsFile(target) {
+	otherManifest := other.Manifest()
+	for _, rel := range append(otherManifest.RootFiles(), otherManifest.Legacy...) {
+		if own[rel] {
+			continue
+		}
+		target := relTarget(plan.Root, rel)
+		if !host.IsFile(target) {
 			continue
 		}
 		if err := host.Remove(target); err != nil {
@@ -152,8 +184,13 @@ func writeAll(host Files, plan Plan) error {
 		record = shippedHashesOrNone(host, dir)
 	}
 	recorded := false
+	manifest := plan.Layout.Manifest()
 	for _, file := range plan.Files {
-		target := filepath.Join(plan.Root, file.Name)
+		rel := file.Name
+		if member, ok := manifest.FileMember(file.Name); ok {
+			rel = member.Path()
+		}
+		target := relTarget(plan.Root, rel)
 		data := file.Data
 		if owned[file.Name] {
 			if host.IsFile(target) {
@@ -168,6 +205,11 @@ func writeAll(host Files, plan Plan) error {
 			}
 			record[file.Name] = sha256Hex(file.Data)
 			recorded = true
+		}
+		if dir := filepath.Dir(target); filepath.Clean(dir) != filepath.Clean(plan.Root) {
+			if err := host.MkdirAll(dir); err != nil {
+				return err
+			}
 		}
 		if err := writeAtomic(host, target, data); err != nil {
 			return err

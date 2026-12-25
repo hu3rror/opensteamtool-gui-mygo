@@ -77,7 +77,7 @@ func releaseUserFiles(host Files, root string, layout source.Layout, toolDir str
 	record := shippedHashesOrNone(host, dir)
 	var unchanged []string
 	for _, member := range layout.Manifest().UserOwned() {
-		target := filepath.Join(root, member.Name)
+		target := relTarget(root, member.Path())
 		if !host.IsFile(target) {
 			continue
 		}
@@ -99,7 +99,7 @@ func releaseUserFiles(host Files, root string, layout source.Layout, toolDir str
 		}
 	}
 	for _, member := range layout.Manifest().UserOwned() {
-		target := filepath.Join(root, member.Name)
+		target := relTarget(root, member.Path())
 		if host.IsFile(target) {
 			if err := host.Remove(target); err != nil {
 				return err

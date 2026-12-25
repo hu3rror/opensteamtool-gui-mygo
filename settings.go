@@ -68,10 +68,10 @@ func withConfig(facts app.Facts, cfg config.Config, host rt.Runtime, dir string)
 func deploymentOf(cfg config.Config, files app.Files) app.Deployment {
 	src := source.OrDefault(cfg.Source)
 	manifest := src.Layout.Manifest()
-	entry, _ := src.Layout.EntryFile(source.Effective(src, cfg.Entry))
+	entry, _ := src.Layout.EntryPath(source.Effective(src, cfg.Entry))
 	return app.DeploymentOf(app.Layout{
-		Payload:         manifest.Payload.Name,
-		SecondaryLoader: manifest.Loader.Name,
+		Payload:         manifest.Payload.Path(),
+		SecondaryLoader: manifest.Loader.Path(),
 		DefaultEntry:    entry,
 	}, "", cfg.SteamPath, files)
 }

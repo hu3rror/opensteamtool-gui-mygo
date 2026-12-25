@@ -264,7 +264,7 @@ func TestTheSteamEdgesFollowTheVisibility(t *testing.T) {
 	root := t.TempDir()
 	host := &rt.Fake{Dirs: map[string]bool{root: true}, Files: map[string]bool{}}
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		host.Files[filepath.Join(root, name)] = true
+		host.Files[deployed(root, name)] = true
 	}
 	s := newTestSession(t, host, root)
 	visible := true
@@ -338,7 +338,7 @@ func TestThePollFollowsThePatchFilesOnDisk(t *testing.T) {
 	frames = 0
 
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		delete(host.Files, filepath.Join(root, name))
+		delete(host.Files, deployed(root, name))
 	}
 	s.poll()
 
@@ -357,7 +357,7 @@ func TestThePollLeavesTheDeploymentAloneWhileAnOperationRuns(t *testing.T) {
 	}
 
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		delete(host.Files, filepath.Join(root, name))
+		delete(host.Files, deployed(root, name))
 	}
 	s.poll()
 
@@ -723,7 +723,7 @@ func TestTheTrayExitAndRemoveWithSteamStoppedRemovesWithoutAQuestion(t *testing.
 		t.Fatalf("facts = %+v, want the patch removed without a question", facts)
 	}
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		if host.IsFile(filepath.Join(root, name)) {
+		if host.IsFile(deployed(root, name)) {
 			t.Errorf("%s survived the removal", name)
 		}
 	}
@@ -774,7 +774,7 @@ func TestTheTrayRightClickRefreshFollowsTheFactsOnDisk(t *testing.T) {
 	names := []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"}
 	removeLayout := func() {
 		for _, name := range names {
-			delete(host.Files, filepath.Join(root, name))
+			delete(host.Files, deployed(root, name))
 		}
 	}
 	removeLayout()
@@ -793,7 +793,7 @@ func TestTheTrayRightClickRefreshFollowsTheFactsOnDisk(t *testing.T) {
 	}
 
 	for _, name := range names {
-		host.Files[filepath.Join(root, name)] = true
+		host.Files[deployed(root, name)] = true
 	}
 	s.refreshTray()
 	if !offered() {

@@ -218,7 +218,7 @@ func TestTheLayoutsCarryTheirMembers(t *testing.T) {
 
 func TestEachLayoutListsTheRootFilesItOwns(t *testing.T) {
 	openSteamTool := source.LayoutOpenSteamTool.Manifest().RootFiles()
-	want := []string{"OpenSteamTool.dll", "dwmapi.dll", "version.dll", "xinput1_4.dll"}
+	want := []string{"bin/OpenSteamTool.dll", "bin/dwmapi.dll", "bin/version.dll", "bin/xinput1_4.dll"}
 	if !slices.Equal(openSteamTool, want) {
 		t.Errorf("the OpenSteamTool root files are %q, want %q", openSteamTool, want)
 	}
@@ -263,7 +263,7 @@ func TestTheEntryIsOfferedWhereTheSourceAndLayoutAllowIt(t *testing.T) {
 		{betterSteamTools, source.EntryEarly, source.EntryUnavailable},
 		{steamDaddy, source.EntryDefault, source.EntrySelectable},
 		{steamDaddy, source.EntryEarly, source.EntryHidden},
-		{custom, source.EntryEarly, source.EntrySelectable},
+		{custom, source.EntryEarly, source.EntryUnavailable},
 		{source.Source{}, source.EntryEarly, source.EntryUnavailable},
 	}
 	for _, test := range tests {

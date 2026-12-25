@@ -1,7 +1,6 @@
 package view_test
 
 import (
-	"slices"
 	"testing"
 	"time"
 
@@ -232,11 +231,11 @@ func TestTheChoiceRowsJoinTheirCard(t *testing.T) {
 	touching("默认", "早期隔离")
 }
 
-func TestTheSteamTabOffersBothEntriesForTheOpenSteamToolLayout(t *testing.T) {
+func TestTheSteamTabOffersOnlyTheDefaultEntry(t *testing.T) {
 	custom := source.Source{Key: "https://github.com/someone/patch", Repository: "someone/patch", Layout: source.LayoutOpenSteamTool, Custom: true}
 	s, tt := sourceDialog(t, custom)
-	var picked []source.Entry
-	s.actions.SetEntry = func(entry source.Entry) { picked = append(picked, entry) }
+	picked := 0
+	s.actions.SetEntry = func(source.Entry) { picked++ }
 
 	if err := tt.Click("Steam 设置"); err != nil {
 		t.Fatalf("open the Steam tab: %v", err)
@@ -246,14 +245,13 @@ func TestTheSteamTabOffersBothEntriesForTheOpenSteamToolLayout(t *testing.T) {
 			t.Errorf("the Steam tab shows %q without %q", tt.Texts(), want)
 		}
 	}
-	if err := tt.Click("早期隔离"); err != nil {
-		t.Fatalf("pick the early entry: %v", err)
+	info, ok := tt.Access("早期隔离")
+	if !ok || !info.Disabled {
+		t.Fatalf("the early entry reads %+v (%v), want it disabled", info, ok)
 	}
-	if !slices.Equal(picked, []source.Entry{source.EntryEarly}) {
-		t.Errorf("picked %v, want the early entry", picked)
-	}
-	if s.state.Entry != source.EntryEarly {
-		t.Errorf("the entry reads %v, want the early one", s.state.Entry)
+	_ = tt.Click("早期隔离")
+	if picked != 0 || s.state.Entry != source.EntryDefault {
+		t.Errorf("picked %d with entry %v, want the default entry untouched", picked, s.state.Entry)
 	}
 }
 

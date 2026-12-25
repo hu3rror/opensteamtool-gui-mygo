@@ -29,6 +29,13 @@ func shown(t *testing.T, s *session) []string {
 
 func noSleep(time.Duration) {}
 
+func deployed(root, name string) string {
+	if member, ok := source.LayoutOpenSteamTool.Manifest().FileMember(name); ok {
+		return filepath.Join(root, filepath.FromSlash(member.Path()))
+	}
+	return filepath.Join(root, name)
+}
+
 func newTestSession(t *testing.T, host rt.Runtime, root string) *session {
 	t.Helper()
 	s := newSession(host, noSleep, "zh-CN", config.Config{SteamPath: root, Language: app.LanguageAuto}, true, t.TempDir())
@@ -63,8 +70,9 @@ func TestWindowShowsTheDerivedScreenAndFollowsTheLanguage(t *testing.T) {
 
 func TestARealSteamDirectoryWithTheLayoutReadsAsApplied(t *testing.T) {
 	steam := t.TempDir()
-	for _, name := range []string{"steam.exe", "OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		writeFile(t, filepath.Join(steam, name))
+	writeFile(t, filepath.Join(steam, "steam.exe"))
+	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
+		writeFile(t, deployed(steam, name))
 	}
 
 	s := &session{facts: factsFor(app.LanguageChinese, "zh-CN", config.Config{SteamPath: steam}, rt.OS{}, t.TempDir())}
@@ -245,6 +253,9 @@ func TestAStartWithoutTheSteamProgramIsRecorded(t *testing.T) {
 
 func writeFile(t *testing.T, path string) {
 	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -282,8 +293,9 @@ func TestACommittedSteamPathSurvivesARestart(t *testing.T) {
 
 func TestACommittedPathRefreshesTheDeploymentState(t *testing.T) {
 	steam := t.TempDir()
-	for _, name := range []string{"steam.exe", "OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		writeFile(t, filepath.Join(steam, name))
+	writeFile(t, filepath.Join(steam, "steam.exe"))
+	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
+		writeFile(t, deployed(steam, name))
 	}
 	s := newSession(rt.OS{}, noSleep, "zh-CN", config.Config{Language: app.LanguageAuto}, true, t.TempDir())
 	s.persist = func(config.Config) error { return nil }
@@ -511,10 +523,10 @@ func TestAStaleSavedPathOpensTheWizardAskingForANewOne(t *testing.T) {
 	}
 }
 
-func TestSwitchingTheEntryRedrivesTheDeploymentWithoutADeploy(t *testing.T) {
+func TestARetiredEarlyEntryReadsAsTheDefaultDeploymentWithoutADeploy(t *testing.T) {
 	host, root := steamHost(t, false)
-	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "version.dll"} {
-		host.Files[filepath.Join(root, name)] = true
+	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
+		host.Files[deployed(root, name)] = true
 	}
 	custom := source.Source{Key: "https://github.com/someone/patch", Repository: "someone/patch", Layout: source.LayoutOpenSteamTool, Custom: true}
 	cfg := config.Config{SteamPath: root, Language: app.LanguageAuto, Source: custom, Entry: source.EntryEarly}
@@ -523,11 +535,11 @@ func TestSwitchingTheEntryRedrivesTheDeploymentWithoutADeploy(t *testing.T) {
 	s.persist = func(cfg config.Config) error { return config.Save(dir, cfg) }
 
 	if got := s.factsWithoutGate().Deployment; got != app.Applied {
-		t.Fatalf("the early entry reads %v, want applied", got)
+		t.Fatalf("the retired early entry reads %v, want the default deployment applied", got)
 	}
-	s.setEntry(source.EntryDefault)
-	if got := s.factsWithoutGate().Deployment; got != app.NotApplied {
-		t.Errorf("the default entry reads %v, want not applied", got)
+	s.setEntry(source.EntryEarly)
+	if got := s.factsWithoutGate().Deployment; got != app.Applied {
+		t.Errorf("the retired entry reads %v, want it kept on the default deployment", got)
 	}
 	if len(host.Spawned) != 0 {
 		t.Errorf("switching the entry spawned %d processes", len(host.Spawned))
@@ -804,8 +816,8 @@ func TestAReleaseWithOnlyThePayloadAndDefaultEntryInstalls(t *testing.T) {
 		t.Errorf("facts = %+v, want the applied patch", facts)
 	}
 	for _, name := range []string{"OpenSteamTool.dll", "dwmapi.dll"} {
-		if !host.IsFile(filepath.Join(root, name)) {
-			t.Errorf("%s did not land in the Steam directory", name)
+		if !host.IsFile(deployed(root, name)) {
+			t.Errorf("%s did not land under bin", name)
 		}
 	}
 }
@@ -982,8 +994,8 @@ func TestApplyingThePatchDeploysLaunchesAndSnapshots(t *testing.T) {
 		t.Errorf("facts = %+v, want the deployed patch and a running Steam", facts)
 	}
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		if !host.IsFile(filepath.Join(root, name)) {
-			t.Errorf("%s did not land in the Steam directory", name)
+		if !host.IsFile(deployed(root, name)) {
+			t.Errorf("%s did not land under bin", name)
 		}
 	}
 	if len(host.Spawned) != 2 || !slices.Equal(host.Spawned[0].Args, []string{"-shutdown"}) || len(host.Spawned[1].Args) != 0 {
@@ -1048,7 +1060,7 @@ func TestApplyingWithoutSteamProgramStopsNothing(t *testing.T) {
 
 func TestAConflictingFileBlocksThenTheRemovalDeploys(t *testing.T) {
 	host, s, root := patchedSteam(t, false)
-	stale := filepath.Join(root, "version.dll")
+	stale := deployed(root, "version.dll")
 	host.Files[stale] = true
 
 	runCommand(t, s, s.applyPatch)
@@ -1057,7 +1069,7 @@ func TestAConflictingFileBlocksThenTheRemovalDeploys(t *testing.T) {
 	if facts.Conflict != "version.dll" || !facts.PatchFailed || facts.Result != app.DeploymentFailed {
 		t.Fatalf("facts = %+v, want a blocked deploy naming the conflicting file", facts)
 	}
-	if !host.IsFile(stale) || host.IsFile(filepath.Join(root, "dwmapi.dll")) {
+	if !host.IsFile(stale) || host.IsFile(deployed(root, "dwmapi.dll")) {
 		t.Error("the blocked deploy changed the Steam directory")
 	}
 	if !slices.Contains(shown(t, s), "检测到 version.dll，需先移除") || !slices.Contains(shown(t, s), "移除并部署") {
@@ -1070,7 +1082,7 @@ func TestAConflictingFileBlocksThenTheRemovalDeploys(t *testing.T) {
 	if facts.Result != app.PatchApplied || facts.PatchFailed || facts.Conflict != "" {
 		t.Fatalf("facts = %+v, want the retried deploy applied", facts)
 	}
-	if host.IsFile(stale) || !host.IsFile(filepath.Join(root, "dwmapi.dll")) {
+	if host.IsFile(stale) || !host.IsFile(deployed(root, "dwmapi.dll")) {
 		t.Error("the retry did not replace the conflicting file with the entry")
 	}
 }
@@ -1089,7 +1101,7 @@ func TestAFailedLaunchKeepsTheSnapshotAndTheFailuresApart(t *testing.T) {
 	if s.config().Snapshot != (config.DeploymentSnapshot{}) {
 		t.Errorf("a failed launch wrote the snapshot %+v", s.config().Snapshot)
 	}
-	if !host.IsFile(filepath.Join(root, "dwmapi.dll")) {
+	if !host.IsFile(deployed(root, "dwmapi.dll")) {
 		t.Error("the deploy was rolled back by the failed launch")
 	}
 	if hidden != 0 {
@@ -1115,7 +1127,7 @@ func TestAFailedLaunchStillOffersTheRemoval(t *testing.T) {
 
 func TestAStateRefreshClearsTheApplyFailure(t *testing.T) {
 	host, s, root := patchedSteam(t, false)
-	host.Files[filepath.Join(root, "version.dll")] = true
+	host.Files[deployed(root, "version.dll")] = true
 
 	runCommand(t, s, s.applyPatch)
 	if facts := s.factsWithoutGate(); !facts.PatchFailed || facts.Conflict != "version.dll" {
@@ -1134,7 +1146,7 @@ func appliedSteam(t *testing.T, running bool) (*rt.Fake, *session, string) {
 	t.Helper()
 	host, root := steamHost(t, running)
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		host.Files[filepath.Join(root, name)] = true
+		host.Files[deployed(root, name)] = true
 	}
 	return host, newTestSession(t, host, root), root
 }
@@ -1153,7 +1165,7 @@ func TestAnUninstallWithoutASteamRunningRemovesOnlyTheLayoutFiles(t *testing.T) 
 		t.Fatalf("facts = %+v, want the patch removed with an idle gate", facts)
 	}
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		if host.IsFile(filepath.Join(root, name)) {
+		if host.IsFile(deployed(root, name)) {
 			t.Errorf("%s survived the removal", name)
 		}
 	}
@@ -1204,7 +1216,7 @@ func TestARunningRemovalAsksFirstAndADeclineChangesNothing(t *testing.T) {
 	if facts.Pending != app.NoConfirmation || facts.Result != app.NoResult || facts.Deployment != app.Applied || !facts.SteamRunning {
 		t.Fatalf("facts = %+v, want the decline to change nothing", facts)
 	}
-	if !host.IsFile(filepath.Join(root, "dwmapi.dll")) || len(host.Removes) != 0 {
+	if !host.IsFile(deployed(root, "dwmapi.dll")) || len(host.Removes) != 0 {
 		t.Errorf("the decline removed %v", host.Removes)
 	}
 	if slices.Contains(shown(t, s), "确认") {
@@ -1233,7 +1245,7 @@ func TestAConfirmedExitAndRemovalClosesSteamThenRemovesThePatch(t *testing.T) {
 		t.Fatalf("spawned %+v, want only the graceful shutdown signal", host.Spawned)
 	}
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		if host.IsFile(filepath.Join(root, name)) {
+		if host.IsFile(deployed(root, name)) {
 			t.Errorf("%s survived the removal", name)
 		}
 	}
@@ -1255,7 +1267,7 @@ func TestACloseFailureLeavesThePatchAndTheAppliedState(t *testing.T) {
 		t.Errorf("the failed close removed %v", host.Removes)
 	}
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		if !host.IsFile(filepath.Join(root, name)) {
+		if !host.IsFile(deployed(root, name)) {
 			t.Errorf("%s was removed after the failed close", name)
 		}
 	}
@@ -1279,7 +1291,7 @@ func TestAnUninstallAndRestartLeavesSteamRunningAndThePatchGone(t *testing.T) {
 	if len(host.Spawned) != 1 || len(host.Spawned[0].Args) != 0 {
 		t.Fatalf("spawned %+v, want one bare start", host.Spawned)
 	}
-	if host.IsFile(filepath.Join(root, "dwmapi.dll")) {
+	if host.IsFile(deployed(root, "dwmapi.dll")) {
 		t.Error("the entry survived the removal")
 	}
 	if slices.Contains(shown(t, s), "确认") {
@@ -1345,7 +1357,7 @@ func TestTheRunningRemovalAndRestartAsksBeforeItClosesSteam(t *testing.T) {
 	if len(host.Spawned) != 2 || !slices.Equal(host.Spawned[0].Args, []string{"-shutdown"}) || len(host.Spawned[1].Args) != 0 {
 		t.Fatalf("spawned %+v, want the shutdown signal then a bare start", host.Spawned)
 	}
-	if host.IsFile(filepath.Join(root, "dwmapi.dll")) {
+	if host.IsFile(deployed(root, "dwmapi.dll")) {
 		t.Error("the entry survived the removal")
 	}
 }
@@ -1360,7 +1372,7 @@ func TestAFailedRestartAfterTheRemovalIsRecorded(t *testing.T) {
 	if facts.Result != app.StartSteamFailed || facts.Deployment != app.NotApplied || facts.SteamRunning || facts.Busy != app.Idle {
 		t.Fatalf("facts = %+v, want the removed patch and a failed start", facts)
 	}
-	if host.IsFile(filepath.Join(root, "dwmapi.dll")) {
+	if host.IsFile(deployed(root, "dwmapi.dll")) {
 		t.Error("the entry survived the removal")
 	}
 	if !slices.Contains(shown(t, s), "启动 Steam 失败") {
@@ -1379,7 +1391,7 @@ func (h lockedHost) Remove(string) error {
 func TestAnUndeletableFileReportsTheRemovalFailure(t *testing.T) {
 	host, root := steamHost(t, false)
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"} {
-		host.Files[filepath.Join(root, name)] = true
+		host.Files[deployed(root, name)] = true
 	}
 	s := newTestSession(t, lockedHost{host}, root)
 

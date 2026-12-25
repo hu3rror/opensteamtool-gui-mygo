@@ -3,6 +3,7 @@ package source
 import (
 	"errors"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 )
@@ -133,6 +134,14 @@ type Member struct {
 	Name      string
 	Published []string
 	Keep      bool
+	Dir       string
+}
+
+func (m Member) Path() string {
+	if m.Dir == "" {
+		return m.Name
+	}
+	return path.Join(m.Dir, m.Name)
 }
 
 type EntryMember struct {
@@ -148,6 +157,7 @@ type Manifest struct {
 	Forbidden []string
 	Lua       string
 	Discard   []string
+	Legacy    []string
 }
 
 func (m Manifest) Required(entry Entry) []Member {
@@ -164,17 +174,37 @@ func (m Manifest) Required(entry Entry) []Member {
 }
 
 func (m Manifest) RootFiles() []string {
-	names := []string{m.Payload.Name}
+	names := []string{m.Payload.Path()}
 	if m.Loader.Name != "" {
-		names = append(names, m.Loader.Name)
+		names = append(names, m.Loader.Path())
 	}
 	for _, member := range m.Entries {
-		names = append(names, member.Member.Name)
+		names = append(names, member.Member.Path())
 	}
 	for _, member := range m.Optional {
-		names = append(names, member.Name)
+		names = append(names, member.Path())
 	}
 	return names
+}
+
+func (m Manifest) FileMember(name string) (Member, bool) {
+	if m.Payload.Name == name {
+		return m.Payload, true
+	}
+	if m.Loader.Name == name {
+		return m.Loader, true
+	}
+	for _, member := range m.Entries {
+		if member.Member.Name == name {
+			return member.Member, true
+		}
+	}
+	for _, member := range m.Optional {
+		if member.Name == name {
+			return member, true
+		}
+	}
+	return Member{}, false
 }
 
 func (m Manifest) UserOwned() []Member {
@@ -200,16 +230,17 @@ func BuiltinFor(layout Layout) (Source, bool) {
 }
 
 var openSteamToolManifest = Manifest{
-	Payload: Member{Name: "OpenSteamTool.dll", Published: []string{"OpenSteamTool.dll"}},
+	Payload: Member{Name: "OpenSteamTool.dll", Published: []string{"OpenSteamTool.dll"}, Dir: "bin"},
 	Entries: []EntryMember{
-		{Entry: EntryDefault, Member: Member{Name: "dwmapi.dll", Published: []string{"dwmapi.dll"}}},
-		{Entry: EntryEarly, Member: Member{Name: "version.dll", Published: []string{"version.dll.disable", "version.dll.disabled"}}},
+		{Entry: EntryDefault, Member: Member{Name: "dwmapi.dll", Published: []string{"dwmapi.dll"}, Dir: "bin"}},
+		{Entry: EntryEarly, Member: Member{Name: "version.dll", Published: []string{"version.dll.disable", "version.dll.disabled"}, Dir: "bin"}},
 	},
 	Optional: []Member{
-		{Name: "xinput1_4.dll", Published: []string{"xinput1_4.dll"}},
+		{Name: "xinput1_4.dll", Published: []string{"xinput1_4.dll"}, Dir: "bin"},
 	},
 	Lua:     "config/lua",
 	Discard: []string{"*.lib", "*.exp", "lua_static.lib"},
+	Legacy:  []string{"OpenSteamTool.dll", "dwmapi.dll", "version.dll", "xinput1_4.dll"},
 }
 
 var steamDaddyManifest = Manifest{
@@ -255,6 +286,15 @@ func (l Layout) EntryFile(entry Entry) (string, bool) {
 	return "", false
 }
 
+func (l Layout) EntryPath(entry Entry) (string, bool) {
+	for _, member := range l.Manifest().Entries {
+		if member.Entry == entry {
+			return member.Member.Path(), true
+		}
+	}
+	return "", false
+}
+
 type EntryState int
 
 const (
@@ -268,7 +308,7 @@ func (s Source) EntryState(entry Entry) EntryState {
 	if !s.Layout.Has(entry) {
 		return EntryHidden
 	}
-	if entry != EntryDefault && !s.Custom {
+	if entry != EntryDefault {
 		return EntryUnavailable
 	}
 	return EntrySelectable

@@ -32,16 +32,21 @@ func TestLangForFollowsTheLocale(t *testing.T) {
 
 func openSteamToolLayout() app.Layout {
 	manifest := source.LayoutOpenSteamTool.Manifest()
-	entry, _ := source.LayoutOpenSteamTool.EntryFile(source.EntryDefault)
-	return app.Layout{Payload: manifest.Payload.Name, SecondaryLoader: manifest.Loader.Name, DefaultEntry: entry}
+	entry, _ := source.LayoutOpenSteamTool.EntryPath(source.EntryDefault)
+	return app.Layout{Payload: manifest.Payload.Path(), SecondaryLoader: manifest.Loader.Path(), DefaultEntry: entry}
 }
 
 func TestDeploymentFollowsTheLayoutFiles(t *testing.T) {
 	root := `C:\Steam`
 	holding := func(names ...string) rt.Fake {
 		files := map[string]bool{}
+		manifest := source.LayoutOpenSteamTool.Manifest()
 		for _, name := range names {
-			files[filepath.Join(root, name)] = true
+			target := name
+			if member, ok := manifest.FileMember(name); ok {
+				target = member.Path()
+			}
+			files[filepath.Join(root, filepath.FromSlash(target))] = true
 		}
 		return rt.Fake{Files: files}
 	}
@@ -54,12 +59,6 @@ func TestDeploymentFollowsTheLayoutFiles(t *testing.T) {
 		{
 			name:  "default entry",
 			files: holding("OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"),
-			want:  app.Applied,
-		},
-		{
-			name:  "early entry selected",
-			entry: "version.dll",
-			files: holding("OpenSteamTool.dll", "xinput1_4.dll", "version.dll"),
 			want:  app.Applied,
 		},
 		{
@@ -80,6 +79,11 @@ func TestDeploymentFollowsTheLayoutFiles(t *testing.T) {
 		{
 			name:  "only the entry that is not selected",
 			files: holding("OpenSteamTool.dll", "xinput1_4.dll", "version.dll"),
+			want:  app.NotApplied,
+		},
+		{
+			name:  "old layout files at the root",
+			files: rt.Fake{Files: map[string]bool{filepath.Join(root, "OpenSteamTool.dll"): true, filepath.Join(root, "dwmapi.dll"): true}},
 			want:  app.NotApplied,
 		},
 	}

@@ -209,7 +209,7 @@ func TestASavedPathThatIsNotAReadableDirectoryIsUnreadable(t *testing.T) {
 	}
 }
 
-func TestACustomSourceAndEntryRoundTrip(t *testing.T) {
+func TestACustomSourceDropsTheRetiredEarlyEntry(t *testing.T) {
 	dir := t.TempDir()
 	want := source.Source{Key: "https://github.com/someone/patch", Repository: "someone/patch", Layout: source.LayoutOpenSteamTool, Custom: true}
 	if err := config.Save(dir, config.Config{Language: app.LanguageAuto, Source: want, Entry: source.EntryEarly}); err != nil {
@@ -219,8 +219,8 @@ func TestACustomSourceAndEntryRoundTrip(t *testing.T) {
 	if err != nil || !readable {
 		t.Fatalf("Load: %v, readable %v", err, readable)
 	}
-	if got.Source != want || got.Entry != source.EntryEarly {
-		t.Errorf("loaded %+v with entry %v, want %+v with the early entry", got.Source, got.Entry, want)
+	if got.Source != want || got.Entry != source.EntryDefault {
+		t.Errorf("loaded %+v with entry %v, want %+v with the default entry", got.Source, got.Entry, want)
 	}
 }
 
