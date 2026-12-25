@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.2] - 2026-12-25
+
+### Fixed
+
+- The community patch source accepts its 1.5.9 release, which ships only `OpenSteamTool.dll` and `dwmapi.dll`. `xinput1_4.dll` is optional for layout A, so old packages still land it and new packages install without it. Built-in sources no longer offer the retired `version.dll` early entry.
 ## [0.13.1] - 2026-12-25
 
 ### Fixed
