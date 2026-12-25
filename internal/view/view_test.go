@@ -260,7 +260,7 @@ func TestTheStateWordIsReadAsStatusText(t *testing.T) {
 }
 func TestTheStatusRowStaysAtTheBottomOfTheMainWindow(t *testing.T) {
 	facts := app.Facts{Locale: "zh-CN", SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true}
-	const width, titleBar, padding, gap = 460, 48, 24, 8
+	const width, titleBar, padding, gap = 480, 48, 24, 8
 	for _, height := range []int{500, 900} {
 		s := &screen{facts: facts}
 		tt := ui.NewTester(s.view, width, height)
@@ -1111,7 +1111,7 @@ func TestTheMainScreenFitsTheSmallestWindowInEnglish(t *testing.T) {
 		UpdateChecked:   true,
 		OnlineVersion:   "1.2.3",
 	}
-	const width, height = 460, 500
+	const width, height = 480, 500
 	opened := 0
 	s := &screen{facts: facts}
 	s.actions.OpenSettings = func() { opened++ }
@@ -1343,7 +1343,7 @@ func TestTheSettingsGearLivesInTheTitleBarInEveryMainState(t *testing.T) {
 		{"busy", app.Facts{SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true, Busy: app.BusyApplyPatch}},
 		{"apply failed", app.Facts{SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true, PatchFailed: true}},
 	}
-	const width, height, titleBar, controls, drag = 460, 500, 48, 138, 48
+	const width, height, titleBar, controls, drag = 480, 500, 48, 138, 48
 	for _, state := range states {
 		t.Run(state.name, func(t *testing.T) {
 			opened := 0
@@ -1385,7 +1385,7 @@ func TestTheSettingsGearExplainsItselfOnHover(t *testing.T) {
 	} {
 		t.Run(test.locale, func(t *testing.T) {
 			s := &screen{facts: app.Facts{Locale: test.locale, SteamPathValid: true}}
-			tt := ui.NewTester(s.view, 460, 500)
+			tt := ui.NewTester(s.view, 480, 500)
 			tt.SetTitleBar(ui.TitleBar{Height: 48, Right: 138})
 			gear := bounds(t, tt, ui.RoleButton, test.name)
 			tt.Move(gear.X+gear.W/2, gear.Y+gear.H/2)

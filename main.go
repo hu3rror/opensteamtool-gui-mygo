@@ -24,7 +24,7 @@ import (
 var trayIcon []byte
 
 const (
-	minContentWidth  = 460
+	minContentWidth  = 480
 	minContentHeight = 500
 	wizardHeight     = 700
 )

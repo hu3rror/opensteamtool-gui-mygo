@@ -19,6 +19,7 @@ import (
 	"opensteamtool-gui-mygo/internal/patch"
 	"opensteamtool-gui-mygo/internal/rt"
 	"opensteamtool-gui-mygo/internal/source"
+	"opensteamtool-gui-mygo/internal/view"
 )
 
 func shown(t *testing.T, s *session) []string {
@@ -1424,5 +1425,36 @@ func TestAnEditedConfigIsArchivedOnRemovalAndRestoredOnDeploy(t *testing.T) {
 
 	if got := string(host.Contents[toml]); got != "edited" {
 		t.Errorf("the deploy restored %q, want the edited config", got)
+	}
+}
+
+func TestTheDefaultWindowShowsTheFullTitleAndVersion(t *testing.T) {
+	for _, wizard := range []bool{false, true} {
+		name, height := "main", minContentHeight
+		if wizard {
+			name, height = "wizard", wizardHeight
+		}
+		t.Run(name, func(t *testing.T) {
+			facts := app.Facts{Locale: "zh-CN", AppVersion: "0.13.0"}
+			facts.Wizard.Open = wizard
+			s := &session{facts: facts}
+			tt := ui.NewTester(s.view, minContentWidth, height)
+			tt.SetTitleBar(ui.TitleBar{Height: 48, Right: 138})
+			wide := ui.NewTester(s.view, 800, height)
+			wide.SetTitleBar(ui.TitleBar{Height: 48, Right: 138})
+			for _, want := range []string{view.Title(), "0.13.0"} {
+				got, ok := tt.AccessByRole(ui.RoleText, want)
+				if !ok || got.Bounds.W == 0 {
+					t.Fatalf("no title bar text %q: %+v", want, tt.AccessAll())
+				}
+				full, ok := wide.AccessByRole(ui.RoleText, want)
+				if !ok || full.Bounds.W == 0 {
+					t.Fatalf("no full title bar text %q: %+v", want, wide.AccessAll())
+				}
+				if got.Bounds.W+0.01 < full.Bounds.W {
+					t.Errorf("%q is %v wide at the default %dx%d, want the full %v", want, got.Bounds.W, minContentWidth, height, full.Bounds.W)
+				}
+			}
+		})
 	}
 }
