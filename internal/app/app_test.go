@@ -68,9 +68,9 @@ func TestDeploymentFollowsTheLayoutFiles(t *testing.T) {
 			want:  app.NotApplied,
 		},
 		{
-			name:  "missing secondary loader",
+			name:  "without the optional loader",
 			files: holding("OpenSteamTool.dll", "dwmapi.dll"),
-			want:  app.NotApplied,
+			want:  app.Applied,
 		},
 		{
 			name:  "missing entry",

@@ -161,9 +161,9 @@ func TestTheLayoutsCarryTheirMembers(t *testing.T) {
 		{
 			layout:   source.LayoutOpenSteamTool,
 			payload:  "OpenSteamTool.dll",
-			loader:   "xinput1_4.dll",
+			loader:   "",
 			entries:  map[source.Entry]string{source.EntryDefault: "dwmapi.dll", source.EntryEarly: "version.dll"},
-			optional: nil,
+			optional: []string{"xinput1_4.dll"},
 			forbid:   nil,
 			lua:      "config/lua",
 			discard:  []string{"*.lib", "*.exp", "lua_static.lib"},
@@ -218,7 +218,7 @@ func TestTheLayoutsCarryTheirMembers(t *testing.T) {
 
 func TestEachLayoutListsTheRootFilesItOwns(t *testing.T) {
 	openSteamTool := source.LayoutOpenSteamTool.Manifest().RootFiles()
-	want := []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll", "version.dll"}
+	want := []string{"OpenSteamTool.dll", "dwmapi.dll", "version.dll", "xinput1_4.dll"}
 	if !slices.Equal(openSteamTool, want) {
 		t.Errorf("the OpenSteamTool root files are %q, want %q", openSteamTool, want)
 	}
@@ -258,13 +258,13 @@ func TestTheEntryIsOfferedWhereTheSourceAndLayoutAllowIt(t *testing.T) {
 		{official, source.EntryDefault, source.EntrySelectable},
 		{official, source.EntryEarly, source.EntryUnavailable},
 		{community, source.EntryDefault, source.EntrySelectable},
-		{community, source.EntryEarly, source.EntrySelectable},
+		{community, source.EntryEarly, source.EntryUnavailable},
 		{betterSteamTools, source.EntryDefault, source.EntrySelectable},
 		{betterSteamTools, source.EntryEarly, source.EntryUnavailable},
 		{steamDaddy, source.EntryDefault, source.EntrySelectable},
 		{steamDaddy, source.EntryEarly, source.EntryHidden},
 		{custom, source.EntryEarly, source.EntrySelectable},
-		{source.Source{}, source.EntryEarly, source.EntrySelectable},
+		{source.Source{}, source.EntryEarly, source.EntryUnavailable},
 	}
 	for _, test := range tests {
 		if got := test.source.EntryState(test.entry); got != test.want {
@@ -285,7 +285,7 @@ func TestAnEntryTheSourceCannotTakeFallsBackToTheDefault(t *testing.T) {
 		{source.Source{Key: source.KeyBetterSteamTools, Repository: "madoiscool/BetterSteamTools", Layout: source.LayoutOpenSteamTool}, source.EntryEarly, source.EntryDefault},
 		{steamDaddy, source.EntryEarly, source.EntryDefault},
 		{steamDaddy, source.EntryDefault, source.EntryDefault},
-		{source.Community(), source.EntryEarly, source.EntryEarly},
+		{source.Community(), source.EntryEarly, source.EntryDefault},
 	}
 	for _, test := range tests {
 		if got := source.Effective(test.source, test.entry); got != test.want {

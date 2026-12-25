@@ -193,7 +193,10 @@ func DeploymentOf(layout Layout, entry string, root string, files Files) Deploym
 	if root == "" {
 		return NotApplied
 	}
-	if !files.IsFile(filepath.Join(root, layout.Payload)) || !files.IsFile(filepath.Join(root, layout.SecondaryLoader)) {
+	if !files.IsFile(filepath.Join(root, layout.Payload)) {
+		return NotApplied
+	}
+	if layout.SecondaryLoader != "" && !files.IsFile(filepath.Join(root, layout.SecondaryLoader)) {
 		return NotApplied
 	}
 	if entry == "" {

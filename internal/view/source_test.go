@@ -233,7 +233,8 @@ func TestTheChoiceRowsJoinTheirCard(t *testing.T) {
 }
 
 func TestTheSteamTabOffersBothEntriesForTheOpenSteamToolLayout(t *testing.T) {
-	s, tt := sourceDialog(t, source.Community())
+	custom := source.Source{Key: "https://github.com/someone/patch", Repository: "someone/patch", Layout: source.LayoutOpenSteamTool, Custom: true}
+	s, tt := sourceDialog(t, custom)
 	var picked []source.Entry
 	s.actions.SetEntry = func(entry source.Entry) { picked = append(picked, entry) }
 

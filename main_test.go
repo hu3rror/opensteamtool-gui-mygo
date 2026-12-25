@@ -516,7 +516,8 @@ func TestSwitchingTheEntryRedrivesTheDeploymentWithoutADeploy(t *testing.T) {
 	for _, name := range []string{"OpenSteamTool.dll", "xinput1_4.dll", "version.dll"} {
 		host.Files[filepath.Join(root, name)] = true
 	}
-	cfg := config.Config{SteamPath: root, Language: app.LanguageAuto, Source: source.Community(), Entry: source.EntryEarly}
+	custom := source.Source{Key: "https://github.com/someone/patch", Repository: "someone/patch", Layout: source.LayoutOpenSteamTool, Custom: true}
+	cfg := config.Config{SteamPath: root, Language: app.LanguageAuto, Source: custom, Entry: source.EntryEarly}
 	s := newSession(host, noSleep, "zh-CN", cfg, true, t.TempDir())
 	dir := t.TempDir()
 	s.persist = func(cfg config.Config) error { return config.Save(dir, cfg) }
@@ -536,7 +537,7 @@ func TestSwitchingTheEntryRedrivesTheDeploymentWithoutADeploy(t *testing.T) {
 	if err != nil || !readable {
 		t.Fatalf("Load: %v, readable %v", err, readable)
 	}
-	if loaded.Entry != source.EntryDefault || loaded.Source.Key != source.KeyCommunity {
+	if loaded.Entry != source.EntryDefault || loaded.Source.Key != custom.Key {
 		t.Errorf("saved %+v with entry %v, want the community source with the default entry", loaded.Source, loaded.Entry)
 	}
 }
@@ -774,6 +775,38 @@ func TestTheDownloadFillsThePerSourceCacheAndSettlesOnUpToDate(t *testing.T) {
 	}
 	if s.config().Snapshot != (config.DeploymentSnapshot{}) {
 		t.Errorf("the download wrote the snapshot %+v", s.config().Snapshot)
+	}
+}
+
+func TestAReleaseWithOnlyThePayloadAndDefaultEntryInstalls(t *testing.T) {
+	host, root := steamHost(t, true)
+	host.OnSpawn = func(call rt.Launch) {
+		if slices.Equal(call.Args, []string{"-shutdown"}) {
+			host.Procs = nil
+			return
+		}
+		host.Procs = append(host.Procs, rt.Process{PID: call.PID, Exe: call.Exe})
+	}
+	host.Responses = map[string][]byte{
+		communityURL(): releaseBody("v1.5.9", "https://example.test/patch-release.zip"),
+		"https://example.test/patch-release.zip": zipped(t, map[string]string{
+			"OpenSteamTool.dll": "payload",
+			"dwmapi.dll":        "entry",
+		}),
+	}
+	s := newTestSession(t, host, root)
+	runCommand(t, s, s.checkUpdate)
+	runCommand(t, s, s.downloadPatch)
+	runCommand(t, s, s.applyPatch)
+
+	facts := s.factsWithoutGate()
+	if facts.Result != app.PatchApplied || facts.Deployment != app.Applied {
+		t.Errorf("facts = %+v, want the applied patch", facts)
+	}
+	for _, name := range []string{"OpenSteamTool.dll", "dwmapi.dll"} {
+		if !host.IsFile(filepath.Join(root, name)) {
+			t.Errorf("%s did not land in the Steam directory", name)
+		}
 	}
 }
 

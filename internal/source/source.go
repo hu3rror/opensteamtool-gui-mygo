@@ -151,7 +151,10 @@ type Manifest struct {
 }
 
 func (m Manifest) Required(entry Entry) []Member {
-	required := []Member{m.Payload, m.Loader}
+	required := []Member{m.Payload}
+	if m.Loader.Name != "" {
+		required = append(required, m.Loader)
+	}
 	for _, member := range m.Entries {
 		if member.Entry == entry {
 			required = append(required, member.Member)
@@ -161,7 +164,10 @@ func (m Manifest) Required(entry Entry) []Member {
 }
 
 func (m Manifest) RootFiles() []string {
-	names := []string{m.Payload.Name, m.Loader.Name}
+	names := []string{m.Payload.Name}
+	if m.Loader.Name != "" {
+		names = append(names, m.Loader.Name)
+	}
 	for _, member := range m.Entries {
 		names = append(names, member.Member.Name)
 	}
@@ -195,10 +201,12 @@ func BuiltinFor(layout Layout) (Source, bool) {
 
 var openSteamToolManifest = Manifest{
 	Payload: Member{Name: "OpenSteamTool.dll", Published: []string{"OpenSteamTool.dll"}},
-	Loader:  Member{Name: "xinput1_4.dll", Published: []string{"xinput1_4.dll"}},
 	Entries: []EntryMember{
 		{Entry: EntryDefault, Member: Member{Name: "dwmapi.dll", Published: []string{"dwmapi.dll"}}},
 		{Entry: EntryEarly, Member: Member{Name: "version.dll", Published: []string{"version.dll.disable", "version.dll.disabled"}}},
+	},
+	Optional: []Member{
+		{Name: "xinput1_4.dll", Published: []string{"xinput1_4.dll"}},
 	},
 	Lua:     "config/lua",
 	Discard: []string{"*.lib", "*.exp", "lua_static.lib"},
@@ -260,7 +268,7 @@ func (s Source) EntryState(entry Entry) EntryState {
 	if !s.Layout.Has(entry) {
 		return EntryHidden
 	}
-	if entry != EntryDefault && (s.Key == KeyOfficial || s.Key == KeyBetterSteamTools) {
+	if entry != EntryDefault && !s.Custom {
 		return EntryUnavailable
 	}
 	return EntrySelectable

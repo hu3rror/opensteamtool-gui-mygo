@@ -264,7 +264,7 @@ func TestAnEntryTheSourceCannotTakeFallsBackToTheDefault(t *testing.T) {
 		{`{"version": 1, "steam_path": "", "language": "auto", "patch_source": "steamdaddy", "entry": "early"}`, source.EntryDefault},
 		{`{"version": 1, "steam_path": "", "language": "auto", "patch_source": "official", "entry": "early"}`, source.EntryDefault},
 		{`{"version": 1, "steam_path": "", "language": "auto", "entry": "sometimes"}`, source.EntryDefault},
-		{`{"version": 1, "steam_path": "", "language": "auto", "patch_source": "community", "entry": "early"}`, source.EntryEarly},
+		{`{"version": 1, "steam_path": "", "language": "auto", "patch_source": "community", "entry": "early"}`, source.EntryDefault},
 	}
 	for _, test := range tests {
 		dir := t.TempDir()

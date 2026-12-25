@@ -166,7 +166,7 @@ func TestExtractKeepsOnlyTheLayoutMembers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Extract: %v", err)
 	}
-	want := []string{"OpenSteamTool.dll", "xinput1_4.dll", "dwmapi.dll"}
+	want := []string{"OpenSteamTool.dll", "dwmapi.dll", "xinput1_4.dll"}
 	if len(files) != len(want) {
 		t.Fatalf("extracted %q, want %q", names(files), want)
 	}
@@ -175,8 +175,8 @@ func TestExtractKeepsOnlyTheLayoutMembers(t *testing.T) {
 			t.Errorf("member %d is %q, want %q", i, file.Name, want[i])
 		}
 	}
-	if string(files[2].Data) != "entry" {
-		t.Errorf("the entry carries %q", files[2].Data)
+	if string(files[1].Data) != "entry" {
+		t.Errorf("the entry carries %q", files[1].Data)
 	}
 }
 
@@ -190,11 +190,17 @@ func TestExtractRenamesADisabledEntryBackToItsDeployedName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Extract: %v", err)
 	}
-	if got := names(files); got[len(got)-1] != "version.dll" {
-		t.Fatalf("extracted %q, want version.dll", got)
+	var entry []byte
+	for _, file := range files {
+		if file.Name == "version.dll" {
+			entry = file.Data
+		}
 	}
-	if string(files[len(files)-1].Data) != "entry" {
-		t.Errorf("the renamed member carries %q", files[len(files)-1].Data)
+	if entry == nil {
+		t.Fatalf("extracted %q, want version.dll", names(files))
+	}
+	if string(entry) != "entry" {
+		t.Errorf("the renamed member carries %q", entry)
 	}
 }
 
@@ -225,8 +231,7 @@ func TestExtractTakesTheOptionalMembersWhenTheReleaseHasThem(t *testing.T) {
 
 func TestExtractRefusesAPackageWithoutARequiredMember(t *testing.T) {
 	archive := zipped(t, map[string]string{
-		"OpenSteamTool.dll": "payload",
-		"dwmapi.dll":        "entry",
+		"dwmapi.dll": "entry",
 	})
 	files, err := patch.Extract(archive, source.LayoutOpenSteamTool, source.EntryDefault)
 	if !errors.Is(err, patch.ErrMissingMember) {
@@ -251,6 +256,19 @@ func TestExtractRefusesAPackageWithoutTheSelectedEntry(t *testing.T) {
 func TestExtractRefusesBytesThatAreNotAnArchive(t *testing.T) {
 	if _, err := patch.Extract([]byte("<html>not found</html>"), source.LayoutOpenSteamTool, source.EntryDefault); !errors.Is(err, patch.ErrBroken) {
 		t.Fatalf("Extract gave %v, want ErrBroken", err)
+	}
+}
+func TestExtractAcceptsAPackageWithOnlyThePayloadAndEntry(t *testing.T) {
+	archive := zipped(t, map[string]string{
+		"OpenSteamTool.dll": "payload",
+		"dwmapi.dll":        "entry",
+	})
+	files, err := patch.Extract(archive, source.LayoutOpenSteamTool, source.EntryDefault)
+	if err != nil {
+		t.Fatalf("Extract: %v", err)
+	}
+	if got := names(files); !slices.Equal(got, []string{"OpenSteamTool.dll", "dwmapi.dll"}) {
+		t.Errorf("extracted %q, want the payload and entry only", got)
 	}
 }
 
