@@ -41,10 +41,10 @@ func TestMainDerivesOneStateAndAtMostOneExplanation(t *testing.T) {
 	invalid := []string{"Steam 路径无效", "请在设置中指定有效的 Steam 安装路径"}
 	notDownloaded := []string{"补丁未下载", "请点击「检查补丁更新」下载新版本"}
 	with := func(word string, rest ...string) []string {
-		return append([]string{word, "Steam 未运行", "应用补丁并启动 Steam", "检查补丁更新", "设置"}, rest...)
+		return append([]string{word, "Steam 未运行", "应用补丁并启动 Steam", "检查补丁更新"}, rest...)
 	}
 	busyWith := func(stage string) []string {
-		return []string{stage, stage, "Steam 未运行", "应用补丁并启动 Steam", "检查补丁更新", "设置"}
+		return []string{stage, stage, "Steam 未运行", "应用补丁并启动 Steam", "检查补丁更新"}
 	}
 	removal := []string{"卸载补丁", "卸载补丁并重启 Steam"}
 	exitRemoval := []string{"退出 Steam 并卸载补丁", "卸载补丁并重启 Steam"}
@@ -67,12 +67,12 @@ func TestMainDerivesOneStateAndAtMostOneExplanation(t *testing.T) {
 		{
 			name:  "steam running",
 			facts: app.Facts{SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true, SteamRunning: true},
-			texts: append([]string{"已应用", "Steam 正在运行", "应用补丁并启动 Steam", "检查补丁更新", "设置"}, exitRemoval...),
+			texts: append([]string{"已应用", "Steam 正在运行", "应用补丁并启动 Steam", "检查补丁更新"}, exitRemoval...),
 		},
 		{
 			name:  "the last result follows the steam slot",
 			facts: app.Facts{SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true, SteamRunning: true, Result: app.SteamRestarted},
-			texts: append([]string{"已应用", "Steam 正在运行", "Steam 已重启", "应用补丁并启动 Steam", "检查补丁更新", "设置"}, exitRemoval...),
+			texts: append([]string{"已应用", "Steam 正在运行", "Steam 已重启", "应用补丁并启动 Steam", "检查补丁更新"}, exitRemoval...),
 		},
 		{
 			name:  "a failed close lands in the result slot",
@@ -142,12 +142,12 @@ func TestMainDerivesOneStateAndAtMostOneExplanation(t *testing.T) {
 		{
 			name:  "update busy keeps the file fact",
 			facts: app.Facts{SteamPathValid: true, Deployment: app.NotApplied, Busy: app.BusyCheckUpdate},
-			texts: []string{"未应用", "Steam 未运行", "检查中…", "应用补丁并启动 Steam", "检查补丁更新", "设置"},
+			texts: []string{"未应用", "Steam 未运行", "检查中…", "应用补丁并启动 Steam", "检查补丁更新"},
 		},
 		{
 			name:  "download busy keeps the file fact",
 			facts: app.Facts{SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true, Busy: app.BusyDownloadPatch},
-			texts: append([]string{"已应用", "Steam 未运行", "应用补丁并启动 Steam", "检查补丁更新", "正在下载补丁…", "补丁下载进度", "设置"}, removal...),
+			texts: append([]string{"已应用", "Steam 未运行", "应用补丁并启动 Steam", "检查补丁更新", "正在下载补丁…", "补丁下载进度"}, removal...),
 		},
 		{
 			name:  "a failed apply outranks the file fact",
@@ -172,27 +172,27 @@ func TestMainDerivesOneStateAndAtMostOneExplanation(t *testing.T) {
 		{
 			name:  "english applied",
 			facts: app.Facts{Language: app.LanguageEnglish, SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true},
-			texts: append([]string{"Applied", "Steam is not running", "Settings", "Apply patch and start Steam", "Check for patch updates"}, removalEN...),
+			texts: append([]string{"Applied", "Steam is not running", "Apply patch and start Steam", "Check for patch updates"}, removalEN...),
 		},
 		{
 			name:  "english result",
 			facts: app.Facts{Language: app.LanguageEnglish, SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true, Result: app.StartSteamFailed},
-			texts: append([]string{"Applied", "Steam is not running", "Failed to start Steam", "Settings", "Apply patch and start Steam", "Check for patch updates"}, removalEN...),
+			texts: append([]string{"Applied", "Steam is not running", "Failed to start Steam", "Apply patch and start Steam", "Check for patch updates"}, removalEN...),
 		},
 		{
 			name:  "english invalid path",
 			facts: app.Facts{Language: app.LanguageEnglish, SteamPathValid: false},
-			texts: []string{"Not applied", "Steam is not running", "Settings", "Steam path is invalid", "Apply patch and start Steam", "Check for patch updates", "Set a valid Steam installation path in settings"},
+			texts: []string{"Not applied", "Steam is not running", "Steam path is invalid", "Apply patch and start Steam", "Check for patch updates", "Set a valid Steam installation path in settings"},
 		},
 		{
 			name:  "english patch failed",
 			facts: app.Facts{Language: app.LanguageEnglish, SteamPathValid: true, PatchDownloaded: true, PatchFailed: true},
-			texts: []string{"Patch failed to apply", "Steam is not running", "Settings", "Apply patch and start Steam", "Check for patch updates"},
+			texts: []string{"Patch failed to apply", "Steam is not running", "Apply patch and start Steam", "Check for patch updates"},
 		},
 		{
 			name:  "english patch not downloaded",
 			facts: app.Facts{Language: app.LanguageEnglish, SteamPathValid: true},
-			texts: []string{"Not applied", "Steam is not running", "Settings", "Apply patch and start Steam", "Check for patch updates", "The patch is not downloaded.", "Click Check for patch updates to download a new version"},
+			texts: []string{"Not applied", "Steam is not running", "Apply patch and start Steam", "Check for patch updates", "The patch is not downloaded.", "Click Check for patch updates to download a new version"},
 		},
 	}
 	for _, test := range tests {
@@ -1111,12 +1111,15 @@ func TestTheMainScreenFitsTheSmallestWindowInEnglish(t *testing.T) {
 		UpdateChecked:   true,
 		OnlineVersion:   "1.2.3",
 	}
-	const width, height = 460, 700
-	tt := ui.NewTester((&screen{facts: facts}).view, width, height)
-	tt.Frame()
+	const width, height = 460, 500
+	opened := 0
+	s := &screen{facts: facts}
+	s.actions.OpenSettings = func() { opened++ }
+	tt := ui.NewTester(s.view, width, height)
+	tt.SetTitleBar(ui.TitleBar{Height: 48, Right: 138})
 	for _, text := range tt.Texts() {
 		r, ok := tt.Find(text)
-		if !ok {
+		if !ok || text == view.Title() {
 			continue
 		}
 		if r.X+r.W > width-2 || r.X < -0.5 || r.Y+r.H > height+0.5 || r.Y < -0.5 {
@@ -1133,6 +1136,14 @@ func TestTheMainScreenFitsTheSmallestWindowInEnglish(t *testing.T) {
 	}
 	if h := line("New patch found"); h > 20 {
 		t.Errorf("the conclusion wraps to %v, want one line: the row is too narrow for its items", h)
+	}
+	gear := bounds(t, tt, ui.RoleButton, "Settings")
+	if gear.X+gear.W > width {
+		t.Errorf("the gear at %v leaves the %dx%d window", gear, width, height)
+	}
+	clickButton(t, tt, "Settings")
+	if opened != 1 {
+		t.Errorf("the English gear asked for settings %d times, want once", opened)
 	}
 }
 
@@ -1317,6 +1328,106 @@ func TestTheViewDrawsInThePlatformTheme(t *testing.T) {
 	}
 	if got.focus.A != 255 {
 		t.Errorf("focus ring %v, want it opaque under the higher contrast setting", got.focus)
+	}
+}
+
+func TestTheSettingsGearLivesInTheTitleBarInEveryMainState(t *testing.T) {
+	states := []struct {
+		name  string
+		facts app.Facts
+	}{
+		{"applied", app.Facts{SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true}},
+		{"not applied", app.Facts{SteamPathValid: true, Deployment: app.NotApplied, PatchDownloaded: true}},
+		{"invalid path", app.Facts{SteamPathValid: false, Deployment: app.NotApplied, PatchDownloaded: true}},
+		{"patch not downloaded", app.Facts{SteamPathValid: true}},
+		{"busy", app.Facts{SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true, Busy: app.BusyApplyPatch}},
+		{"apply failed", app.Facts{SteamPathValid: true, Deployment: app.Applied, PatchDownloaded: true, PatchFailed: true}},
+	}
+	const width, height, titleBar, controls, drag = 460, 500, 48, 138, 48
+	for _, state := range states {
+		t.Run(state.name, func(t *testing.T) {
+			opened := 0
+			s := &screen{facts: state.facts}
+			s.facts.Locale = "zh-CN"
+			s.actions.OpenSettings = func() { opened++ }
+			tt := ui.NewTester(s.view, width, height)
+			tt.SetTitleBar(ui.TitleBar{Height: titleBar, Right: controls})
+			bar := bounds(t, tt, ui.RoleGroup, view.Title())
+			gear := bounds(t, tt, ui.RoleButton, "设置")
+			if gear.X < bar.X || gear.Y < bar.Y || gear.X+gear.W > bar.X+bar.W || gear.Y+gear.H > bar.Y+bar.H {
+				t.Errorf("the gear at %v leaves the title bar at %v", gear, bar)
+			}
+			if gear.X+gear.W > width-controls-drag {
+				t.Errorf("the gear ends at %.0f and overlaps the window controls from %d", gear.X+gear.W, width-controls-drag)
+			}
+			if gear.X < bar.X+bar.W/2 {
+				t.Errorf("the gear at %v sits outside the title bar's end", gear)
+			}
+			tt.ClickAt(20, 10)
+			if opened != 0 {
+				t.Errorf("a click on the empty title bar asked for settings %d times", opened)
+			}
+			clickButton(t, tt, "设置")
+			if opened != 1 {
+				t.Errorf("the gear asked for settings %d times, want once", opened)
+			}
+		})
+	}
+}
+
+func TestTheSettingsGearExplainsItselfOnHover(t *testing.T) {
+	for _, test := range []struct {
+		locale string
+		name   string
+	}{
+		{"zh-CN", "设置"},
+		{"en-US", "Settings"},
+	} {
+		t.Run(test.locale, func(t *testing.T) {
+			s := &screen{facts: app.Facts{Locale: test.locale, SteamPathValid: true}}
+			tt := ui.NewTester(s.view, 460, 500)
+			tt.SetTitleBar(ui.TitleBar{Height: 48, Right: 138})
+			gear := bounds(t, tt, ui.RoleButton, test.name)
+			tt.Move(gear.X+gear.W/2, gear.Y+gear.H/2)
+			tt.Advance(700 * time.Millisecond)
+			tt.Frame()
+			if !tipShown(tt, test.name) {
+				t.Errorf("resting on the gear shows no %q tooltip", test.name)
+			}
+		})
+	}
+}
+
+func TestTheWizardSharesTheTitleBarGear(t *testing.T) {
+	for _, test := range []struct {
+		locale string
+		name   string
+	}{
+		{"zh-CN", "设置"},
+		{"en-US", "Settings"},
+	} {
+		t.Run(test.locale, func(t *testing.T) {
+			opened := 0
+			_, tt := wizardScreen(t, openWizard(app.Facts{Locale: test.locale, SteamPathValid: true}), view.Actions{
+				OpenSettings: func() { opened++ },
+			})
+			tt.SetTitleBar(ui.TitleBar{Height: 48, Right: 138})
+			clickButton(t, tt, test.name)
+			if opened != 1 {
+				t.Errorf("the wizard gear asked for settings %d times, want once", opened)
+			}
+		})
+	}
+}
+
+func TestTheSettingsGearNeedsTheCustomTitleBar(t *testing.T) {
+	for _, wizard := range []bool{false, true} {
+		s := &screen{facts: app.Facts{Locale: "zh-CN"}}
+		s.facts.Wizard.Open = wizard
+		tt := ui.NewTester(s.view, 480, 360)
+		if _, ok := tt.AccessByRole(ui.RoleButton, "设置"); ok || slices.Contains(tt.Texts(), "设置") {
+			t.Errorf("wizard %v: a window with a system title bar shows the settings gear: %q", wizard, tt.Texts())
+		}
 	}
 }
 

@@ -76,7 +76,7 @@ func Main(c *ui.Context, v app.View, st *State, a Actions) {
 	breeze.Use(c)
 	t := c.Theme()
 	ui.Column(c).Fill().Children(func() {
-		titleBar(c, v)
+		titleBar(c, v, a)
 		if v.Wizard.Open {
 			ui.Column(c).FillWidth().Grow(1).Padding(t.Space(6)).Gap(t.Space(2)).Children(func() {
 				wizard(c, v, st, a)
@@ -93,11 +93,15 @@ func Main(c *ui.Context, v app.View, st *State, a Actions) {
 	confirm(c, v, a)
 }
 
-func titleBar(c *ui.Context, v app.View) {
+func titleBar(c *ui.Context, v app.View, a Actions) {
 	if c.TitleBar().Height <= 0 {
 		return
 	}
-	breeze.HeaderBar(c, Title(), v.AppVersion, nil, nil)
+	breeze.HeaderBar(c, Title(), v.AppVersion, nil, func() {
+		if breeze.IconButton(c, gearIcon, text(v.Lang, settings)).Clicked() {
+			a.OpenSettings()
+		}
+	})
 }
 
 func wizard(c *ui.Context, v app.View, st *State, a Actions) {
@@ -321,15 +325,9 @@ func mainContent(c *ui.Context, v app.View, a Actions) {
 		// A status is named by its text, so breeze's label would only repeat the mark in its labels.
 		breeze.InfoBar(c, "error", mark, "", nil).Label("")
 	}
-	ui.Row(c).Gap(t.Space(4)).Children(func() {
-		if !applyFailed {
-			breeze.Text(c, mark, breeze.TextTitle).Role(ui.RoleStatus)
-		}
-		ui.Spacer(c)
-		if breeze.Button(c, text(v.Lang, settings)).Clicked() {
-			a.OpenSettings()
-		}
-	})
+	if !applyFailed {
+		breeze.Text(c, mark, breeze.TextTitle).Role(ui.RoleStatus)
+	}
 	if copy, ok := explanationCopies[v.Explanation]; ok {
 		ui.Column(c).Gap(t.Space(1)).Margin(t.Space(2), 0, 0, 0).Children(func() {
 			breeze.Text(c, text(v.Lang, copy.title), breeze.TextHeading)
@@ -576,6 +574,10 @@ const infoSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" 
 </svg>`
 
 var infoIcon = ui.MustParseSVG([]byte(infoSVG))
+
+const gearSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`
+
+var gearIcon = ui.MustParseSVG([]byte(gearSVG))
 
 func infoTip(c *ui.Context, tip string) ui.Element {
 	return breeze.Tooltip(c, ui.Icon(c, infoIcon).Label(tip).Focusable(), tip)
