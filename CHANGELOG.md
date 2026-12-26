@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.14.0] - 2026-12-26
+
+### Changed
+
+- The app icon is now a cloud character with a green check badge. It is sized to fill the icon canvas and centered for the taskbar and tray.
+
 ## [0.13.3] - 2026-12-25
 
 ### Fixed
